@@ -2618,20 +2618,27 @@ async function onSearch() {
   try {
     const params = buildSearchParams(q);
     const totalWanted = Math.min(500, parseInt(maxResultsEl.value, 10) || 50);
-    // 한 번 호출에 50개 최대 → 페이지네이션
-    let collected = [];
+    // 페이지 토큰을 사용하는 동안 페이지 크기를 일정하게 유지한다.
+    const pageSize = Math.min(50, totalWanted);
+    const videos = [];
+    const seenVideoIds = new Set();
+    const seenPageTokens = new Set();
     let pageToken = '';
-    while (collected.length < totalWanted) {
-      const pageSize = Math.min(50, totalWanted - collected.length);
+    while (videos.length < totalWanted) {
       const pageParams = { ...params, maxResults: pageSize, key: apiKey };
       if (pageToken) pageParams.pageToken = pageToken;
       const search = await ytFetch('search', pageParams);
-      const items = (search.items || []).filter(v => v.id && v.id.videoId);
-      collected = collected.concat(items);
+      for (const video of search.items || []) {
+        const videoId = video.id?.videoId;
+        if (!videoId || seenVideoIds.has(videoId)) continue;
+        seenVideoIds.add(videoId);
+        videos.push(video);
+        if (videos.length === totalWanted) break;
+      }
       pageToken = search.nextPageToken || '';
-      if (!pageToken || !items.length) break;
+      if (!pageToken || seenPageTokens.has(pageToken)) break;
+      seenPageTokens.add(pageToken);
     }
-    const videos = collected;
     if (!videos.length) {
       allResults = [];
       displayResults = [];
