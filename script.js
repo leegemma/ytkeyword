@@ -3,6 +3,7 @@
  * API 키는 사용자 브라우저 localStorage에만 저장
  * ───────────────────────────────────────────── */
 
+const STAR_ICON = '<svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg>';
 const LS_KEY_API = 'ytkw:apiKey';
 const LS_KEY_GEMINI = 'ytkw:geminiKey';
 const LS_KEY_HISTORY = 'ytkw:history';
@@ -184,8 +185,13 @@ let displayResults = [];
 let hasSearched = false;
 let currentSort = { key: 'performance', dir: 'desc' };
 let filters = freshFilters();
-let viewMode = localStorage.getItem(LS_KEY_VIEW) || 'table';
-if (!['table', 'cards', 'shorts'].includes(viewMode)) viewMode = 'table';
+const mobileView = window.matchMedia('(max-width: 720px)');
+function preferredViewMode() {
+  const saved = localStorage.getItem(LS_KEY_VIEW);
+  if (['table', 'cards', 'shorts'].includes(saved)) return saved;
+  return mobileView.matches ? 'cards' : 'table';
+}
+let viewMode = preferredViewMode();
 let activePreset = null;
 let savedSortBeforePreset = null;
 let savedSortOrderBeforePreset = null;
@@ -290,9 +296,6 @@ function init() {
   renderKwFavorites();
   refreshClassificationUI();
   if (!aiClassificationLastError) queueUnclassifiedVideos(false);
-  if (!getApiKey()) {
-    showToast('API 키를 먼저 등록하세요 (우상단 🔑)');
-  }
 }
 
 function applySearchMode() {
@@ -335,7 +338,11 @@ function updateResultVisibility() {
   bulkActions.classList.toggle('hidden', !video || !selectedIds.size);
   const hasResults = video ? displayResults.length : displayChannels.length;
   emptyState.hidden = (!video && !channel) || !!hasResults || !!modeLoading[searchMode];
-  if (video) {
+  const needsKey = !getApiKey();
+  $('registerApiKeyBtn').hidden = !needsKey;
+  if (needsKey) {
+    emptyState.querySelector('p').textContent = '검색하려면 YouTube API 키를 등록하세요.';
+  } else if (video) {
     emptyState.querySelector('p').textContent = !hasSearched
       ? '검색어를 입력하고 검색 버튼을 클릭하세요.'
       : allResults.length ? '필터 조건에 맞는 결과가 없습니다. 필터를 조정해보세요.'
@@ -443,7 +450,15 @@ function bindEvents() {
   kwFavBtn.addEventListener('click', openKwFavModal);
   clearAllKwFavBtn.addEventListener('click', clearAllKwFav);
 
+  mobileView.addEventListener('change', () => {
+    const next = preferredViewMode();
+    if (next === viewMode) return;
+    viewMode = next;
+    applyViewModeButtonState();
+    if (displayResults.length) renderResults();
+  });
   apiKeyBtn.addEventListener('click', openApiKeyModal);
+  $('registerApiKeyBtn').addEventListener('click', openApiKeyModal);
   quotaBtn.addEventListener('click', openQuotaModal);
   quotaModal.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) quotaModal.classList.add('hidden');
@@ -957,7 +972,7 @@ function handleResultClick(e) {
 function openVideoDetail(result) {
   currentDetail = { result, recent: null, popular: null, timelineVideos: null, timelineRange: 365, timelineZoom: null };
   const dtlEl = $('detailChannelTimelineChart');
-  if (dtlEl) dtlEl.innerHTML = '<button class="timeline-load-btn" type="button" onclick="loadDetailChannelTimeline()">📊 그래프 불러오기 (~2 units)</button>';
+  if (dtlEl) dtlEl.innerHTML = '<button class="timeline-load-btn" type="button" onclick="loadDetailChannelTimeline()"><svg class="ui-icon" aria-hidden="true"><use href="#ui-chart-column"></use></svg> 그래프 불러오기 (~2 units)</button>';
   const dtabs = $('detailTimelineRangeTabs');
   if (dtabs) { dtabs.querySelectorAll('.growth-tab').forEach(t => t.classList.toggle('active', t.dataset.range === '365')); }
   populateVideoTab(result);
@@ -970,7 +985,6 @@ function openVideoDetail(result) {
   if (vBtn) {
     const isSaved = savedVideoIds.has(result.videoId);
     vBtn.classList.toggle('saved', isSaved);
-    vBtn.textContent = isSaved ? '★' : '☆';
     vBtn.title = isSaved ? '영상 저장 해제' : '영상 저장';
   }
   // 채널 저장 토글
@@ -978,7 +992,6 @@ function openVideoDetail(result) {
   if (cBtn) {
     const isSaved = savedChannelIds.has(result.channelId);
     cBtn.classList.toggle('saved', isSaved);
-    cBtn.textContent = isSaved ? '★' : '☆';
   }
   // 이전 영상의 인기 영상 그리드 잔존 리셋
   $('popularGrid').innerHTML = '<p class="loading-text">탭을 누르면 로딩됩니다 (API quota 100 units 사용)</p>';
@@ -1231,7 +1244,7 @@ function renderMiniGrid(elOrId, items) {
   if (landscape.length) {
     sections.push(`
       <section class="card-section">
-        ${shorts.length ? `<h3 class="card-section-title">📺 일반 영상 <span class="section-count">${landscape.length}개</span></h3>` : ''}
+        ${shorts.length ? `<h3 class="card-section-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-tv"></use></svg> 일반 영상 <span class="section-count">${landscape.length}개</span></h3>` : ''}
         <div class="card-grid-landscape">
           ${landscape.map(it => miniCardHtml(it, false)).join('')}
         </div>
@@ -1241,7 +1254,7 @@ function renderMiniGrid(elOrId, items) {
   if (shorts.length) {
     sections.push(`
       <section class="card-section">
-        ${landscape.length ? `<h3 class="card-section-title">📱 Shorts <span class="section-count">${shorts.length}개</span></h3>` : ''}
+        ${landscape.length ? `<h3 class="card-section-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts <span class="section-count">${shorts.length}개</span></h3>` : ''}
         <div class="card-grid-portrait">
           ${shorts.map(it => miniCardHtml(it, true)).join('')}
         </div>
@@ -1274,11 +1287,11 @@ function handleQuickAction(action) {
     }
     case 'copyTitle':
       navigator.clipboard.writeText(r.title);
-      showToast('📋 제목 복사됨');
+      showToast('제목 복사됨');
       break;
     case 'copyLink':
       navigator.clipboard.writeText(`https://www.youtube.com/watch?v=${r.videoId}`);
-      showToast('🔗 링크 복사됨');
+      showToast('링크 복사됨');
       break;
     case 'addCompetitor': {
       const key = 'ytkw:competitors';
@@ -1288,7 +1301,7 @@ function handleQuickAction(action) {
       } else {
         list.push({ id: r.channelId, name: r.channelTitle, savedAt: Date.now() });
         localStorage.setItem(key, JSON.stringify(list));
-        showToast(`⭐ "${r.channelTitle}" 저장됨`);
+        showToast(`"${r.channelTitle}" 저장됨`);
       }
       break;
     }
@@ -1346,10 +1359,14 @@ async function generateSummary(result, force) {
   if (!geminiKey) {
     summaryContent.innerHTML = `
       <div class="summary-error">
-        <p>⚠️ Gemini API 키가 설정되지 않았습니다.</p>
-        <p>우상단 "🔑 API 키" → Gemini API 키 입력 → 저장</p>
+        <p><svg class="ui-icon" aria-hidden="true"><use href="#ui-triangle-alert"></use></svg> Gemini API 키가 설정되지 않았습니다.</p>
+        <button type="button" class="primary-btn" id="summaryKeyBtn">Gemini API 키 등록하기</button>
         <p class="hint-small">무료 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
       </div>`;
+    $('summaryKeyBtn').addEventListener('click', () => {
+      openApiKeyModal();
+      queueMicrotask(() => geminiKeyInput.focus());
+    });
     return;
   }
 
@@ -1377,7 +1394,7 @@ async function generateSummary(result, force) {
     try {
       const fallbackPrompt = buildFallbackPrompt(result);
       const text = await callGemini(geminiKey, fallbackPrompt, null);
-      saveCachedSummary(result.videoId, '⚠️ 영상 본체 분석 실패 → 제목/설명 기반 요약\n\n' + text);
+      saveCachedSummary(result.videoId, '영상 본체 분석 실패 → 제목/설명 기반 요약\n\n' + text);
       renderSummary(text);
       if (viewMode === 'table' && displayResults.length) renderTable();
     } catch (err2) {
@@ -1490,7 +1507,7 @@ function copySummary() {
   const text = summaryContent.innerText.trim();
   if (!text) return;
   navigator.clipboard.writeText(text);
-  showToast('📋 요약 복사됨');
+  showToast('요약 복사됨');
 }
 
 /* ───────── 다중 선택 + 차단 ───────── */
@@ -1569,7 +1586,7 @@ function blockSelectedVideos() {
   renderResults();
   updateBulkActions();
   updateBlockListButton();
-  showToast(`🗑 ${ids.length}개 영상 차단 — 다음 검색에서도 안 보입니다`);
+  showToast(`${ids.length}개 영상 차단 — 다음 검색에서도 안 보입니다`);
 }
 
 function blockSelectedChannels() {
@@ -1592,7 +1609,7 @@ function blockSelectedChannels() {
   renderResults();
   updateBulkActions();
   updateBlockListButton();
-  showToast(`🚫 ${channels.size}개 채널 차단 (해당 채널의 모든 영상 숨김)`);
+  showToast(`${channels.size}개 채널 차단 (해당 채널의 모든 영상 숨김)`);
 }
 
 function persistBlocks() {
@@ -1622,7 +1639,7 @@ function openBlockListModal() {
       const name = blockedChannelMap[id] || id;
       return `
         <div class="blocked-item" data-channel-id="${escapeHtml(id)}">
-          <span class="blocked-label">🚫 ${escapeHtml(name)}</span>
+          <span class="blocked-label"><svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> ${escapeHtml(name)}</span>
           <button class="unblock-btn" data-unblock="${escapeHtml(id)}">해제</button>
         </div>
       `;
@@ -1650,7 +1667,7 @@ function clearAllBlocks() {
   persistBlocks();
   updateBlockListButton();
   blockListModal.classList.add('hidden');
-  showToast('✅ 모든 차단 해제됨');
+  showToast('모든 차단 해제됨');
 }
 
 /* ───────── 실험 기능 ───────── */
@@ -1665,7 +1682,7 @@ function setFeature(key, enabled) {
   features[key] = !!enabled;
   localStorage.setItem(LS_KEY_FEATURES, JSON.stringify(features));
   applyFeatureFlags();
-  showToast(`${enabled ? '✅' : '⛔'} ${key} 기능 ${enabled ? '켬' : '끔'}`);
+  showToast(`${key} 기능 ${enabled ? '켬' : '끔'}`);
 }
 
 /* ───────── 저장한 영상 ───────── */
@@ -1690,7 +1707,7 @@ function refreshClassificationUI() {
   const candidates = savedVideos.filter(video => isUnclassifiedVideo(video) && video.classificationSource !== 'manual');
   const button = $('classifySavedBtn');
   button.disabled = aiClassificationRunning || !!pending || !candidates.length;
-  button.textContent = pending ? `✨ AI 분류 중 (${pending}개)` : '✨ AI 10개씩 분류';
+  button.innerHTML = pending ? `<svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg> AI 분류 중 (${pending}개)` : '<svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg> AI 10개씩 분류';
   button.setAttribute('aria-busy', String(!!pending));
   $('classificationKeyBtn').hidden = hasKey;
   $('classificationStatus').textContent = !hasKey
@@ -2010,7 +2027,7 @@ function openBoardMenu(anchor, videoId = null) {
   const current = savedVideos.find(v => v.videoId === videoId)?.boardId;
   $('boardMenuList').hidden = !videoId;
   $('boardMenuList').innerHTML = [...boards, { id: 'unfiled', name: '미분류' }].map(board =>
-    `<button type="button" data-save-board="${escapeHtml(board.id)}" aria-pressed="${(current || 'unfiled') === board.id}"><span>${escapeHtml(board.name)}</span><span aria-hidden="true">${(current || 'unfiled') === board.id && savedVideoIds.has(videoId) ? '✓' : '+'}</span></button>`
+    `<button type="button" data-save-board="${escapeHtml(board.id)}" aria-pressed="${(current || 'unfiled') === board.id}"><span>${escapeHtml(board.name)}</span><span aria-hidden="true">${(current || 'unfiled') === board.id && savedVideoIds.has(videoId) ? '<svg class="ui-icon" aria-hidden="true"><use href="#ui-check"></use></svg>' : '+'}</span></button>`
   ).join('');
   $('boardNameInput').value = '';
   $('boardCreateError').hidden = true;
@@ -2123,7 +2140,7 @@ function toggleSave(videoId, fallbackInfo, { autoClassify = true } = {}) {
     updateSavedListButton();
     // 표시 갱신
     updateSaveButtons(videoId, false);
-    showToast('⭐ 저장 해제됨');
+    showToast('저장 해제됨');
     // 만약 저장 목록 모달이 열려있으면 다시 그려줌
   } else {
     // 저장
@@ -2152,7 +2169,7 @@ function toggleSave(videoId, fallbackInfo, { autoClassify = true } = {}) {
     persistSaved();
     updateSavedListButton();
     updateSaveButtons(videoId, true);
-    showToast('⭐ 저장됨 — 저장 탭에서 다시 볼 수 있어요');
+    showToast('저장됨 — 저장 탭에서 다시 볼 수 있어요');
     if (autoClassify) queueVideoClassification(entry);
   }
 }
@@ -2161,25 +2178,21 @@ function updateSaveButtons(videoId, isSaved) {
   // 테이블 셀의 save-btn
   document.querySelectorAll(`.save-btn[data-save-id="${CSS.escape(videoId)}"]`).forEach(b => {
     b.classList.toggle('saved', isSaved);
-    b.textContent = isSaved ? '★' : '☆';
     b.title = isSaved ? '저장 해제' : '저장';
   });
   // 카드의 card-save-btn
   document.querySelectorAll(`.card-save-btn[data-save-id="${CSS.escape(videoId)}"]`).forEach(b => {
     b.classList.toggle('saved', isSaved);
-    b.textContent = isSaved ? '★' : '☆';
     b.title = isSaved ? '저장 해제' : '저장';
   });
   // 미니 카드의 mini-save-btn (인기/최신/저장 목록 등)
   document.querySelectorAll(`.mini-save-btn[data-mini-save="${CSS.escape(videoId)}"]`).forEach(b => {
     b.classList.toggle('saved', isSaved);
-    b.textContent = isSaved ? '★' : '☆';
     b.title = isSaved ? '저장 해제' : '저장';
   });
   // 아이디어 탭 영상 카드
   document.querySelectorAll(`.idea-save-btn[data-save-id="${CSS.escape(videoId)}"]`).forEach(b => {
     b.classList.toggle('saved', isSaved);
-    b.textContent = isSaved ? '★' : '☆';
     b.title = isSaved ? '저장 해제' : '저장';
   });
   // 영상 디테일 모달 토글
@@ -2187,7 +2200,6 @@ function updateSaveButtons(videoId, isSaved) {
     const btn = $('videoSaveToggle');
     if (btn) {
       btn.classList.toggle('saved', isSaved);
-      btn.textContent = isSaved ? '★' : '☆';
       btn.title = isSaved ? '영상 저장 해제' : '영상 저장';
     }
   }
@@ -2199,7 +2211,7 @@ function updateSaveButtons(videoId, isSaved) {
       if (isSaved && !existing) {
         const span = document.createElement('span');
         span.className = 'saved-badge';
-        span.textContent = '⭐ 저장됨';
+        span.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> 저장됨';
         card.appendChild(span);
       } else if (!isSaved && existing) {
         existing.remove();
@@ -2252,7 +2264,7 @@ function renderSavedList() {
   if (savedListActiveTab === 'channels') {
     hint.textContent = savedChannels.length
       ? `저장한 채널 ${savedChannels.length}개 — 카드를 선택하면 채널 상세 보기`
-      : '저장한 채널이 없습니다. 채널 찾기 → 채널 상세 → ☆ 버튼으로 저장하세요.';
+      : '저장한 채널이 없습니다. 채널 찾기 → 채널 상세 → 별표 버튼으로 저장하세요.';
     if (!savedChannels.length) { grid.innerHTML = ''; return; }
     grid.innerHTML = savedChannels.map(c => {
       const countryRegion = REGIONS.find(r => r.code === c.country);
@@ -2264,7 +2276,7 @@ function renderSavedList() {
             <div class="saved-channel-name">${flag ? flag + ' ' : ''}${escapeHtml(c.name)}</div>
             <div class="saved-channel-meta">구독자 ${fmtCompact(c.subscribers || 0)} · 영상 ${fmtCompact(c.videoCount || 0)}개</div>
           </div>
-          </a><button class="card-save-btn saved" data-saved-channel-remove="${escapeHtml(c.channelId)}" type="button" title="저장 해제">★</button>
+          </a><button class="card-save-btn saved" data-saved-channel-remove="${escapeHtml(c.channelId)}" type="button" title="저장 해제">${STAR_ICON}</button>
         </article>
       `;
     }).join('');
@@ -2290,7 +2302,7 @@ function renderSavedList() {
   const boardName = savedBoardId === 'all' ? '전체' : savedBoardId === 'unfiled' ? '미분류' : boards.find(b => b.id === savedBoardId)?.name || '전체';
   hint.textContent = visibleVideos.length
     ? `${boardName} · 영상 ${visibleVideos.length}개 — 카드를 선택하면 상세 보기, 보드 선택으로 분류 변경`
-    : savedBoardId === 'all' ? '저장한 영상이 없습니다. 영상 찾기에서 보드를 선택하거나 ☆를 눌러 저장하세요.'
+    : savedBoardId === 'all' ? '저장한 영상이 없습니다. 영상 찾기에서 보드를 선택하거나 별표를 눌러 저장하세요.'
     : `“${boardName}” 보드에 영상이 없습니다. 영상 카드에서 보드를 선택해 담아보세요.`;
   if (!visibleVideos.length) { grid.innerHTML = ''; return; }
   renderMiniGrid(grid, visibleVideos.map(v => ({ ...v, isShorts: v.isPortrait ?? v.isShorts, isPortrait: v.isPortrait ?? v.isShorts })));
@@ -2307,7 +2319,7 @@ function clearAllSaved() {
     updateSavedListButton();
     ids.forEach(id => updateSaveChannelButtons(id, false));
     switchSavedTab(savedListActiveTab);
-    showToast('🗑 저장 채널 목록 비움');
+    showToast('저장 채널 목록 비움');
   } else {
     if (!savedVideos.length) return;
     if (!confirm(`저장한 영상 ${savedVideos.length}개를 모두 삭제하시겠습니까?`)) return;
@@ -2318,7 +2330,7 @@ function clearAllSaved() {
     updateSavedListButton();
     ids.forEach(id => updateSaveButtons(id, false));
     switchSavedTab(savedListActiveTab);
-    showToast('🗑 저장 영상 목록 비움');
+    showToast('저장 영상 목록 비움');
   }
 }
 
@@ -2339,7 +2351,7 @@ function toggleSaveChannel(channelId) {
     persistSavedChannels();
     updateSavedListButton();
     updateSaveChannelButtons(channelId, false);
-    showToast('⭐ 채널 저장 해제됨');
+    showToast('채널 저장 해제됨');
   } else {
     if (!channel) {
       showToast('저장할 채널 정보를 찾을 수 없습니다');
@@ -2359,7 +2371,7 @@ function toggleSaveChannel(channelId) {
     persistSavedChannels();
     updateSavedListButton();
     updateSaveChannelButtons(channelId, true);
-    showToast(`⭐ "${entry.name}" 채널 저장됨`);
+    showToast(`"${entry.name}" 채널 저장됨`);
   }
 }
 
@@ -2380,7 +2392,6 @@ function updateSaveChannelButtons(channelId, isSaved) {
     const btn = $('cdSaveToggle');
     if (btn) {
       btn.classList.toggle('saved', isSaved);
-      btn.textContent = isSaved ? '★' : '☆';
       btn.title = isSaved ? '채널 저장 해제' : '채널 저장';
     }
   }
@@ -2389,7 +2400,6 @@ function updateSaveChannelButtons(channelId, isSaved) {
     const btn = $('videoChannelSaveToggle');
     if (btn) {
       btn.classList.toggle('saved', isSaved);
-      btn.textContent = isSaved ? '★' : '☆';
       btn.title = isSaved ? '채널 저장 해제' : '채널 저장';
     }
   }
@@ -2420,7 +2430,7 @@ function toggleTheme() {
   void document.documentElement.offsetHeight;
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
   localStorage.setItem(LS_KEY_THEME, next);
-  showToast(next === 'dark' ? '🌙 다크 모드' : '☀️ 라이트 모드');
+  showToast(next === 'dark' ? '다크 모드' : '라이트 모드');
 }
 
 /* ───────── API 키 모달 ───────── */
@@ -2563,9 +2573,10 @@ function saveApiKey() {
   if (gem) { localStorage.setItem(LS_KEY_GEMINI, gem); saved.push('Gemini'); }
   if (pat) { localStorage.setItem(LS_KEY_GITHUB_PAT, pat); saved.push('GitHub'); }
   apiKeyModal.classList.add('hidden');
+  updateResultVisibility();
   refreshClassificationUI();
   if (gem) queueUnclassifiedVideos(true);
-  if (saved.length) showToast(`✅ ${saved.join(' + ')} 키 저장`);
+  if (saved.length) showToast(`${saved.join(' + ')} 키 저장`);
   else showToast('변경 사항 없음');
 }
 
@@ -2580,8 +2591,9 @@ function clearApiKey() {
   $('githubPatInput').value = '';
   aiClassificationAbort?.abort();
   aiClassificationQueue.clear();
+  updateResultVisibility();
   refreshClassificationUI();
-  showToast('🗑️ 모든 API 키 삭제됨');
+  showToast('모든 API 키 삭제됨');
 }
 
 function updateGistStatus() {
@@ -2597,7 +2609,6 @@ async function onSearch() {
   if (!q) return;
   const apiKey = getApiKey();
   if (!apiKey) {
-    showToast('먼저 API 키를 등록하세요');
     openApiKeyModal();
     return;
   }
@@ -2743,7 +2754,7 @@ async function onSearch() {
     displayResults = [...allResults];
     sortResults();
     renderResults();
-    showToast(`✅ ${allResults.length}개 영상 검색됨`);
+    showToast(`${allResults.length}개 영상 검색됨`);
 
     // 백그라운드: 종횡비 정확히 감지 (썸네일 로드)
     detectAspectsForResults(allResults);
@@ -3029,7 +3040,7 @@ async function onSearchChannels(q, apiKey) {
     displayChannels = [...allChannels];
     sortChannels();
     renderChannelResults();
-    showToast(`✅ ${allChannels.length}개 채널 검색됨 · 최근 영상 로딩 중...`);
+    showToast(`${allChannels.length}개 채널 검색됨 · 최근 영상 로딩 중...`);
 
     // 각 채널의 최근 영상 1개 fetch (병렬, ~50 units)
     await fetchLatestVideosForChannels(allChannels, apiKey);
@@ -3170,7 +3181,7 @@ function tierWithValue(val, tier, suffix) {
 async function openChannelDetailById(channelId) {
   const apiKey = getApiKey();
   if (!apiKey) {
-    showError('채널 정보를 가져오려면 YouTube API 키가 필요합니다.\n우상단 🔑 API 키에서 등록하세요.');
+    openApiKeyModal();
     return;
   }
   showToast('채널 정보 로딩 중...');
@@ -3249,7 +3260,6 @@ async function openChannelDetail(channel) {
   if (btn) {
     const isSaved = savedChannelIds.has(channel.channelId);
     btn.classList.toggle('saved', isSaved);
-    btn.textContent = isSaved ? '★' : '☆';
     btn.title = isSaved ? '채널 저장 해제' : '채널 저장';
   }
   // 평균 좋아요는 가벼우니 백그라운드로 로드
@@ -3767,7 +3777,7 @@ function renderTopGrid() {
         ${it.vph != null ? `<span class="mini-vph-chip vph-tier-${vphTier(it.vph)}" style="position:absolute;bottom:4px;left:4px;font-size:10px">${fmtVPHShort(it.vph)} VPH</span>` : ''}
         ${it.duration ? `<span class="duration-overlay">${it.duration}</span>` : ''}
       </a>
-      <button class="mini-save-btn ${isSaved ? 'saved' : ''}" data-mini-save="${escapeHtml(it.videoId)}" type="button" title="${isSaved ? '저장 해제' : '저장'}" style="top:6px; right:auto; left:6px">${isSaved ? '★' : '☆'}</button>
+      <button class="mini-save-btn ${isSaved ? 'saved' : ''}" data-mini-save="${escapeHtml(it.videoId)}" type="button" title="${isSaved ? '저장 해제' : '저장'}" style="top:6px; right:auto; left:6px">${STAR_ICON}</button>
       <a href="https://www.youtube.com/watch?v=${it.videoId}" target="_blank" rel="noopener" style="text-decoration:none; color:inherit; display:contents">
         <div class="top10-info">
           <h5>${escapeHtml(it.title)}</h5>
@@ -3847,7 +3857,7 @@ function miniCardHtml(it, isPortrait) {
         ${it.duration ? `<span class="duration-overlay">${it.duration}</span>` : ''}
       </a>
       ${boardPickerHtml(it.videoId)}
-      <button class="mini-save-btn ${isSaved ? 'saved' : ''}" data-mini-save="${escapeHtml(it.videoId)}" type="button" title="${isSaved ? '저장 해제' : '저장'}">${isSaved ? '★' : '☆'}</button>
+      <button class="mini-save-btn ${isSaved ? 'saved' : ''}" data-mini-save="${escapeHtml(it.videoId)}" type="button" title="${isSaved ? '저장 해제' : '저장'}">${STAR_ICON}</button>
       <div class="card-info">
         <h3 class="card-title">${escapeHtml(it.title)}</h3>
         <div class="card-meta">${fmtCompact(it.viewCount)} views · ${fmtDate(it.publishedAt)}${it.likeCount ? ` · 좋아요 ${fmtCompact(it.likeCount)}` : ''}</div>
@@ -4126,7 +4136,7 @@ function renderIdeaResults(outliers, keywords) {
       </div>
       <div class="idea-card-right">
         ${boardPickerHtml(v.videoId, 'board-picker-inline')}
-        <button class="idea-save-btn${isSaved ? ' saved' : ''}" data-save-id="${escapeHtml(v.videoId)}" title="${isSaved ? '저장 해제' : '저장'}">${isSaved ? '★' : '☆'}</button>
+        <button class="idea-save-btn${isSaved ? ' saved' : ''}" data-save-id="${escapeHtml(v.videoId)}" title="${isSaved ? '저장 해제' : '저장'}">${STAR_ICON}</button>
         <div class="idea-score idea-score-${grade.toLowerCase()}">
           <span class="idea-score-num">${norm}</span>
           <span class="idea-score-grade">${grade}</span>
@@ -4290,7 +4300,7 @@ async function onKeywordAnalysisSearch() {
   const keyword = keywordInput.value.trim();
   if (!keyword) return;
   const apiKey = getApiKey();
-  if (!apiKey) { showToast('API 키를 먼저 등록하세요 (우상단 🔑)'); return; }
+  if (!apiKey) { openApiKeyModal(); return; }
 
   const runToken = ++kwRunToken;
   kwEmpty.hidden = true;
@@ -4335,10 +4345,10 @@ function toggleKeywordFavorite(kw, scores) {
   let saved = getSavedKeywords();
   if (saved.some(x => x.keyword === kw)) {
     saved = saved.filter(x => x.keyword !== kw);
-    showToast('☆ 즐겨찾기 해제됨');
+    showToast('즐겨찾기 해제됨');
   } else {
     saved.unshift({ keyword: kw, at: Date.now(), ...(scores || {}) });
-    showToast('⭐ 즐겨찾기 추가됨');
+    showToast('즐겨찾기 추가됨');
   }
   localStorage.setItem(LS_KEY_SAVED_KEYWORDS, JSON.stringify(saved));
   renderKwFavorites();
@@ -4354,7 +4364,6 @@ function renderKeywordTableFavStates() {
   kwTableBody.querySelectorAll('.kw-row-fav').forEach(btn => {
     const active = isKeywordSaved(btn.dataset.kw);
     btn.classList.toggle('active', active);
-    btn.textContent = active ? '★' : '☆';
   });
 }
 
@@ -4368,7 +4377,7 @@ function renderKwFavModal() {
   kwFavModalCount.textContent = saved.length;
   kwFavModalHint.textContent = saved.length
     ? '클릭하면 그 키워드로 다시 분석합니다.'
-    : '즐겨찾기한 키워드가 없습니다. 검색 결과 테이블의 ☆ 버튼으로 추가하세요.';
+    : '즐겨찾기한 키워드가 없습니다. 검색 결과 테이블의 별표 버튼으로 추가하세요.';
   kwFavModalList.innerHTML = saved.map(item => {
     const hasScores = item.overall != null;
     const scoreChips = hasScores ? `
@@ -4408,7 +4417,7 @@ function clearAllKwFav() {
   renderKwFavorites();
   renderKeywordTableFavStates();
   renderKwFavModal();
-  showToast('🗑 즐겨찾기 키워드 삭제됨');
+  showToast('즐겨찾기 키워드 삭제됨');
 }
 
 function overallTier(score) {
@@ -4433,7 +4442,7 @@ function renderKeywordResults(primary, related) {
     <tr>
       <td>
         <div class="kw-keyword-cell">
-          <button type="button" class="kw-row-fav${isKeywordSaved(r.keyword) ? ' active' : ''}" data-kw="${escapeHtml(r.keyword)}" data-scores="${escapeHtml(JSON.stringify({ volLabel: r.volLabel, volTier: r.volTier, compLabel: r.compLabel, compTier: r.compTier, overall: r.overall, avgViews: r.avgViews }))}" title="즐겨찾기">${isKeywordSaved(r.keyword) ? '★' : '☆'}</button>
+          <button type="button" class="kw-row-fav${isKeywordSaved(r.keyword) ? ' active' : ''}" data-kw="${escapeHtml(r.keyword)}" data-scores="${escapeHtml(JSON.stringify({ volLabel: r.volLabel, volTier: r.volTier, compLabel: r.compLabel, compTier: r.compTier, overall: r.overall, avgViews: r.avgViews }))}" title="즐겨찾기">${STAR_ICON}</button>
           <button type="button" class="kw-keyword-link" data-kw="${escapeHtml(r.keyword)}">${escapeHtml(r.keyword)}</button>
         </div>
       </td>
@@ -4505,10 +4514,10 @@ function renderTable() {
       <td class="cell-actions">
         ${boardPickerHtml(r.videoId, 'board-picker-inline')}
         <button class="save-btn ${savedVideoIds.has(r.videoId) ? 'saved' : ''}" data-save-id="${r.videoId}" type="button" title="${savedVideoIds.has(r.videoId) ? '저장 해제' : '저장'}">
-          ${savedVideoIds.has(r.videoId) ? '★' : '☆'}
+          ${STAR_ICON}
         </button>
         <button class="summary-btn ${hasCachedSummary(r.videoId) ? 'has-cache' : ''}" data-summary-id="${r.videoId}" data-feature="summary" type="button" title="Gemini로 영상 요약">
-          ✨
+          <svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg>
         </button>
       </td>
       <td class="num-cell">${fmt(r.viewCount)}</td>
@@ -4537,7 +4546,7 @@ function renderCards() {
   if (landscape.length) {
     sections.push(`
       <section class="card-section">
-        <h3 class="card-section-title">📺 일반 영상 <span class="section-count">${landscape.length}개</span></h3>
+        <h3 class="card-section-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-tv"></use></svg> 일반 영상 <span class="section-count">${landscape.length}개</span></h3>
         <div class="card-grid-landscape">
           ${landscape.map(r => cardHtml(r, false)).join('')}
         </div>
@@ -4547,7 +4556,7 @@ function renderCards() {
   if (shorts.length) {
     sections.push(`
       <section class="card-section">
-        <h3 class="card-section-title">📱 Shorts <span class="section-count">${shorts.length}개</span></h3>
+        <h3 class="card-section-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts <span class="section-count">${shorts.length}개</span></h3>
         <div class="card-grid-portrait">
           ${shorts.map(r => cardHtml(r, true)).join('')}
         </div>
@@ -4560,7 +4569,7 @@ function renderCards() {
 function renderShorts() {
   const shorts = displayResults.filter(video => video.isShorts);
   cardGrid.innerHTML = `<section class="card-section shorts-section">
-    <h3 class="card-section-title">📱 Shorts <span class="section-count">${shorts.length}개</span></h3>
+    <h3 class="card-section-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts <span class="section-count">${shorts.length}개</span></h3>
     <p class="shorts-view-note">검색 결과 중 3분 이하 영상을 세로 카드로 모아 보여줍니다.</p>
     ${shorts.length ? `<div class="shorts-grid">${shorts.map(video => cardHtml(video, true)).join('')}</div>`
       : `<div class="shorts-empty" role="status"><p>현재 검색 결과와 필터에 맞는 짧은 영상이 없습니다.</p><p>필터를 변경하거나 전체 목록으로 돌아가세요.</p><button type="button" class="ghost-btn" data-show-all-videos>List로 돌아가기</button></div>`}
@@ -4573,7 +4582,7 @@ function cardHtml(r, isPortrait) {
       <a class="card-thumb" href="https://www.youtube.com/watch?v=${r.videoId}" target="_blank" rel="noopener" data-detail-id="${r.videoId}">
         <img src="${r.thumbnail}" alt="" loading="lazy" />
         ${multiplierBadge(r.performance)}
-        ${savedVideoIds.has(r.videoId) ? '<span class="saved-badge">⭐ 저장됨</span>' : ''}
+        ${savedVideoIds.has(r.videoId) ? '<span class="saved-badge"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> 저장됨</span>' : ''}
         <span class="vph-pill">${fmtVPH(r.vph)}</span>
         ${r.duration ? `<span class="duration-overlay">${r.duration}</span>` : ''}
       </a>
@@ -4583,7 +4592,7 @@ function cardHtml(r, isPortrait) {
         <div class="card-channel" title="${escapeHtml(r.channelTitle)}">${escapeHtml(r.channelTitle)} · 구독자 ${fmtCompact(r.subscriberCount)}</div>
         <div class="card-meta">${fmtCompact(r.viewCount)} views · ${fmtDate(r.publishedAt)}</div>
         <button class="card-save-btn ${savedVideoIds.has(r.videoId) ? 'saved' : ''}" data-save-id="${r.videoId}" type="button" title="${savedVideoIds.has(r.videoId) ? '저장 해제' : '저장'}">
-          ${savedVideoIds.has(r.videoId) ? '★' : '☆'}
+          ${STAR_ICON}
         </button>
       </div>
     </article>
@@ -4834,7 +4843,7 @@ function clearAllHistory() {
   saveHistory(h);
   renderHistory();
   historyModal.classList.add('hidden');
-  showToast(`🗑 ${modeLabel} 검색 기록 삭제됨`);
+  showToast(`${modeLabel} 검색 기록 삭제됨`);
 }
 
 /* ───────── 국가 선택 ───────── */
@@ -4868,7 +4877,7 @@ function triggerSettingsResearch() {
   if (!hasSearched) return;
   const q = keywordInput.value.trim();
   if (!q) return;
-  showToast('🔄 조건 변경 — 재검색 중...');
+  showToast('조건 변경 — 재검색 중...');
   onSearch();
 }
 
@@ -4955,7 +4964,7 @@ function exportCsv() {
   a.download = `ytkeyword-${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  showToast('💾 CSV 저장됨');
+  showToast('CSV 저장됨');
 }
 
 function exportKwCsv() {
@@ -4980,7 +4989,7 @@ function exportKwCsv() {
   a.download = `kw-analysis-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  showToast('💾 CSV 저장됨');
+  showToast('CSV 저장됨');
 }
 
 function csvCell(v) {
@@ -5088,7 +5097,7 @@ async function exportData() {
       const writable = await fh.createWritable();
       await writable.write(blob);
       await writable.close();
-      showToast(`💾 영상 ${payload._meta.savedVideoCount}개 · 보드 ${payload._meta.boardCount}개 · 분류 백업 완료`);
+      showToast(`영상 ${payload._meta.savedVideoCount}개 · 보드 ${payload._meta.boardCount}개 · 분류 백업 완료`);
       return;
     } catch (e) {
       if (e.name === 'AbortError') return; // 사용자가 취소
@@ -5102,7 +5111,7 @@ async function exportData() {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  showToast(`💾 영상 ${payload._meta.savedVideoCount}개 · 보드 ${payload._meta.boardCount}개 · 분류 백업 완료`);
+  showToast(`영상 ${payload._meta.savedVideoCount}개 · 보드 ${payload._meta.boardCount}개 · 분류 백업 완료`);
 }
 
 function importData(file, mode) {
@@ -5142,7 +5151,7 @@ function importData(file, mode) {
           else localStorage.setItem(k, JSON.stringify(v));
         });
       }
-      showToast(`✅ ${mode === 'merge' ? '병합' : '복원'} 완료 — 1초 후 새로고침`);
+      showToast(`${mode === 'merge' ? '병합' : '복원'} 완료 — 1초 후 새로고침`);
       setTimeout(() => location.reload(), 1000);
     } catch (err) {
       showError(`백업 파일을 읽을 수 없습니다.\n${err.message}`, err.stack);
@@ -5224,12 +5233,12 @@ async function saveToGist() {
     localStorage.setItem(LS_KEY_GIST_ID, json.id);
     if (pat) localStorage.setItem(LS_KEY_GITHUB_PAT, pat);
     updateGistStatus();
-    showToast(`☁️ Gist 병합 저장 완료 (${payload._meta.itemCount}개 항목)`);
+    showToast(`Gist 병합 저장 완료 (${payload._meta.itemCount}개 항목)`);
   } catch (err) {
     showError(`Gist 저장 실패: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = '☁️ Gist에 저장';
+    btn.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#ui-cloud"></use></svg> Gist에 저장';
   }
 }
 
@@ -5264,13 +5273,13 @@ async function loadFromGist() {
       const v = data[k];
       localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
     });
-    showToast('✅ Gist에서 복원 완료 — 새로고침합니다');
+    showToast('Gist에서 복원 완료 — 새로고침합니다');
     setTimeout(() => location.reload(), 1000);
   } catch (err) {
     showError(`Gist 불러오기 실패: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = '⬇️ Gist에서 불러오기';
+    btn.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#ui-download"></use></svg> Gist에서 불러오기';
   }
 }
 

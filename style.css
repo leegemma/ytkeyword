@@ -1054,6 +1054,7 @@ body.mode-channel #bulkActions {
 
 /* ────────────── Detail modal ────────────── */
 #detailModal { z-index: 200; }
+#apiKeyModal { z-index: 210; }
 .modal-panel-detail {
   max-width: 920px;
   width: calc(100% - 32px);
@@ -2811,8 +2812,6 @@ th[data-tooltip] {
   color: var(--text-muted);
 }
 
-/* mode-tab 🔥 색상 */
-.mode-tabs .mode-tab[data-mode="idea"].active { color: #f97316; }
 
 /* ───── 키워드 분석 탭 ───── */
 .keyword-section {
@@ -3073,3 +3072,42 @@ body.modal-open { overflow: hidden; }
 .classification-error-details { flex: 1 0 100%; border: 1px solid var(--red); border-radius: 8px; padding: 10px 12px; background: var(--red-soft); color: var(--text-primary); font-size: 12px; }
 .classification-error-details summary { cursor: pointer; font-weight: 600; }
 .classification-error-details pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Lucide controls inherit the theme and active state. */
+.ui-icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.2em;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mode-tab .ui-icon { margin-right: 3px; }
+.stat-icon .ui-icon, .action-icon .ui-icon, button.saved > .ui-icon,
+button[class*="save-btn"] > .ui-icon, .save-toggle-btn .ui-icon,
+.kw-row-fav .ui-icon { width: 1em; height: 1em; }
+button.saved > .ui-icon, .kw-row-fav.active .ui-icon, .saved-badge .ui-icon { fill: currentColor; }
+
+/* 주요 탐색 및 저장 상태 */
+:root {
+  --icon-hot: #c2410c;
+  --icon-trend: #1d64cb;
+  --icon-saved: #996000;
+}
+:root[data-theme="dark"] {
+  --icon-hot: #ff9048;
+  --icon-trend: #65b4ff;
+  --icon-saved: #ffd052;
+}
+.mode-tab[data-mode="idea"]:not(.active) .ui-icon,
+[data-preset="outliers"] .ui-icon { color: var(--icon-hot); }
+[data-preset="trending"] .ui-icon { color: var(--icon-trend); }
+.mode-tab[data-mode="saved"]:not(.active) .ui-icon,
+:is(.save-btn, .card-save-btn, .idea-save-btn).saved .ui-icon,
+.kw-row-fav.active .ui-icon, #kwFavBtn .ui-icon { color: var(--icon-saved); }
+.mode-tab.active { color: var(--focus-ring); }
+:root[data-theme="dark"] .mode-tab.active { color: var(--green-dark); }

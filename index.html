@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ytkeyword — YouTube 키워드 분석</title>
-  <link rel="stylesheet" href="style.css?v=33" />
+  <link rel="stylesheet" href="style.css?v=35" />
   <script>
     // 다크모드 깜빡임 방지 — 페이지 렌더 전에 테마 적용
     (function() {
@@ -15,13 +15,53 @@
   </script>
 </head>
 <body>
+  <!-- Lucide 0.468.0, see LUCIDE-LICENSE.txt -->
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="ui-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" />  <path d="m4.9 4.9 14.2 14.2" /></symbol>
+    <symbol id="ui-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /></symbol>
+    <symbol id="ui-calendar-days" viewBox="0 0 24 24"><path d="M8 2v4" />  <path d="M16 2v4" />  <rect width="18" height="18" x="3" y="4" rx="2" />  <path d="M3 10h18" />  <path d="M8 14h.01" />  <path d="M12 14h.01" />  <path d="M16 14h.01" />  <path d="M8 18h.01" />  <path d="M12 18h.01" />  <path d="M16 18h.01" /></symbol>
+    <symbol id="ui-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" />  <path d="M18 17V9" />  <path d="M13 17V5" />  <path d="M8 17v-3" /></symbol>
+    <symbol id="ui-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+    <symbol id="ui-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" />  <polyline points="12 6 12 12 16 14" /></symbol>
+    <symbol id="ui-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></symbol>
+    <symbol id="ui-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" />  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+    <symbol id="ui-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />  <polyline points="7 10 12 15 17 10" />  <line x1="12" x2="12" y1="15" y2="3" /></symbol>
+    <symbol id="ui-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6" />  <path d="M10 14 21 3" />  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+    <symbol id="ui-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />  <circle cx="12" cy="12" r="3" /></symbol>
+    <symbol id="ui-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></symbol>
+    <symbol id="ui-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />  <path d="M6.453 15h11.094" />  <path d="M8.5 2h7" /></symbol>
+    <symbol id="ui-hard-drive" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12" />  <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />  <line x1="6" x2="6.01" y1="16" y2="16" />  <line x1="10" x2="10.01" y1="16" y2="16" /></symbol>
+    <symbol id="ui-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />  <path d="M3 3v5h5" />  <path d="M12 7v5l4 2" /></symbol>
+    <symbol id="ui-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" />  <circle cx="9" cy="9" r="2" />  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol>
+    <symbol id="ui-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+    <symbol id="ui-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />  <path d="M9 18h6" />  <path d="M10 22h4" /></symbol>
+    <symbol id="ui-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
+    <symbol id="ui-merge" viewBox="0 0 24 24"><path d="m8 6 4-4 4 4" />  <path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" />  <path d="m20 22-5-5" /></symbol>
+    <symbol id="ui-message-circle" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></symbol>
+    <symbol id="ui-mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7" />  <path d="M12 6v4" /></symbol>
+    <symbol id="ui-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />  <path d="M21 3v5h-5" />  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />  <path d="M8 16H3v5" /></symbol>
+    <symbol id="ui-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" />  <path d="m21 21-4.3-4.3" /></symbol>
+    <symbol id="ui-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" />  <path d="M12 18h.01" /></symbol>
+    <symbol id="ui-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />  <path d="M20 3v4" />  <path d="M22 5h-4" />  <path d="M4 17v2" />  <path d="M5 18H3" /></symbol>
+    <symbol id="ui-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></symbol>
+    <symbol id="ui-swords" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />  <line x1="13" x2="19" y1="19" y2="13" />  <line x1="16" x2="20" y1="16" y2="20" />  <line x1="19" x2="21" y1="21" y2="19" />  <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />  <line x1="5" x2="9" y1="14" y2="18" />  <line x1="7" x2="4" y1="17" y2="20" />  <line x1="3" x2="5" y1="19" y2="21" /></symbol>
+    <symbol id="ui-thumbs-up" viewBox="0 0 24 24"><path d="M7 10v12" />  <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></symbol>
+    <symbol id="ui-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2" />  <line x1="12" x2="15" y1="14" y2="11" />  <circle cx="12" cy="14" r="8" /></symbol>
+    <symbol id="ui-trash-2" viewBox="0 0 24 24"><path d="M3 6h18" />  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />  <line x1="10" x2="10" y1="11" y2="17" />  <line x1="14" x2="14" y1="11" y2="17" /></symbol>
+    <symbol id="ui-trending-up" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />  <polyline points="16 7 22 7 22 13" /></symbol>
+    <symbol id="ui-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />  <path d="M12 9v4" />  <path d="M12 17h.01" /></symbol>
+    <symbol id="ui-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />  <path d="M4 22h16" />  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></symbol>
+    <symbol id="ui-tv" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2" ry="2" />  <polyline points="17 2 12 7 7 2" /></symbol>
+    <symbol id="ui-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />  <polyline points="17 8 12 3 7 8" />  <line x1="12" x2="12" y1="3" y2="15" /></symbol>
+    <symbol id="ui-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />  <rect x="2" y="6" width="14" height="12" rx="2" /></symbol>
+  </svg>
   <!-- Mode tabs (영상 찾기 / 채널 찾기) -->
   <nav class="mode-tabs" id="modeTabs" role="tablist" aria-label="분석 모드">
-    <button class="mode-tab active" data-mode="video" role="tab">📹 영상 찾기</button>
-    <button class="mode-tab" data-mode="channel" role="tab">📺 채널 찾기</button>
-    <button class="mode-tab" data-mode="keyword" role="tab">🔑 키워드 분석</button>
-    <button class="mode-tab" data-mode="idea" role="tab">🔥 아이디어</button>
-    <button class="mode-tab" id="savedListBtn" data-mode="saved" role="tab" aria-controls="savedSection">🔖 저장 <span id="savedListCount" class="saved-count">0</span></button>
+    <button class="mode-tab active" data-mode="video" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-video"></use></svg> 영상 찾기</button>
+    <button class="mode-tab" data-mode="channel" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-tv"></use></svg> 채널 찾기</button>
+    <button class="mode-tab" data-mode="keyword" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-key-round"></use></svg> 키워드 분석</button>
+    <button class="mode-tab" data-mode="idea" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> 아이디어</button>
+    <button class="mode-tab" id="savedListBtn" data-mode="saved" role="tab" aria-controls="savedSection"><svg class="ui-icon" aria-hidden="true"><use href="#ui-bookmark"></use></svg> 저장 <span id="savedListCount" class="saved-count">0</span></button>
   </nav>
 
   <!-- Top toolbar -->
@@ -58,14 +98,14 @@
         <span id="historyBtnCount">0</span>
       </button>
       <button class="ghost-btn" id="kwFavBtn" title="즐겨찾기 키워드" hidden>
-        ⭐ <span id="kwFavBtnCount">0</span>
+        <svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> <span id="kwFavBtnCount">0</span>
       </button>
       <button class="ghost-btn" id="quotaBtn" title="API 유닛 사용량">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         유닛
       </button>
-      <button class="ghost-btn" id="featureBtn" title="실험 기능">
-        🧪
+      <button class="ghost-btn" id="featureBtn" title="실험 기능" aria-label="실험 기능">
+        <svg class="ui-icon" aria-hidden="true"><use href="#ui-flask-conical"></use></svg>
       </button>
       <button class="ghost-btn" id="apiKeyBtn" title="API 키">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="13" r="4"/><path d="M14 11l7-7M19 6l2 2"/></svg>
@@ -119,11 +159,11 @@
   <!-- Result controls (preset chips + view toggle) -->
   <section class="results-controls" id="resultsControls" hidden>
     <div class="preset-chips" id="presetChips">
-      <button class="preset-chip" data-preset="outliers" title="구독자 대비 조회수 높은 영상">🔥 Outliers</button>
-      <button class="preset-chip" data-preset="trending" title="시간당 조회수 높은 영상">📈 Trending</button>
-      <button class="preset-chip" data-preset="latest" title="최근 게시 순">🕐 Latest</button>
-      <button class="preset-chip" data-preset="shortsOnly" title="Shorts만 보기">📱 Shorts</button>
-      <button class="preset-chip" data-preset="shortsRemove" title="Shorts 제외">🚫 No Shorts</button>
+      <button class="preset-chip" data-preset="outliers" title="구독자 대비 조회수 높은 영상"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> Outliers</button>
+      <button class="preset-chip" data-preset="trending" title="시간당 조회수 높은 영상"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> Trending</button>
+      <button class="preset-chip" data-preset="latest" title="최근 게시 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-clock"></use></svg> Latest</button>
+      <button class="preset-chip" data-preset="shortsOnly" title="Shorts만 보기"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts</button>
+      <button class="preset-chip" data-preset="shortsRemove" title="Shorts 제외"><svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> No Shorts</button>
     </div>
     <button class="ghost-btn" id="blockListBtn" title="차단 목록" hidden>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
@@ -148,13 +188,13 @@
   <!-- Bulk actions (선택했을 때 노출) -->
   <div id="bulkActions" class="bulk-actions hidden">
     <span class="bulk-count">
-      ✓ <span id="selectedCount">0</span>개 선택됨
+      <svg class="ui-icon" aria-hidden="true"><use href="#ui-check"></use></svg> <span id="selectedCount">0</span>개 선택됨
     </span>
     <button class="bulk-btn" id="blockVideosBtn" title="선택한 영상을 차단 목록에 추가 (영구)">
-      🗑 영상 제거
+      <svg class="ui-icon" aria-hidden="true"><use href="#ui-trash-2"></use></svg> 영상 제거
     </button>
     <button class="bulk-btn" id="blockChannelsBtn" title="선택한 영상의 채널 전체를 차단 (해당 채널 모든 영상 안 보임)">
-      🚫 채널 제거
+      <svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> 채널 제거
     </button>
     <button class="bulk-btn ghost" id="clearSelectionBtn">선택 해제</button>
   </div>
@@ -166,7 +206,7 @@
     <div id="emptyState" class="empty-state">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <p>검색어를 입력하고 검색 버튼을 클릭하세요.</p>
-      <p class="muted-small">API 키 미설정 시 우상단 "API 키"로 먼저 등록해주세요.</p>
+      <button type="button" class="primary-btn" id="registerApiKeyBtn" aria-haspopup="dialog" hidden>YouTube API 키 등록하기</button>
     </div>
 
     <div class="card-grid" id="cardGrid" hidden></div>
@@ -259,7 +299,7 @@
           </div>
           <div id="ideaKwList"></div>
           <div class="idea-kw-tip-box">
-            <span class="idea-kw-tip-icon">💡</span>
+            <span class="idea-kw-tip-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-lightbulb"></use></svg></span>
             <span>키워드를 선택하면 <strong>키워드 분석 탭</strong>에서 검색량·경쟁도 추정치와 관련어를 분석합니다.</span>
           </div>
         </div>
@@ -286,17 +326,17 @@
     <div id="kwResults" hidden>
       <div class="stat-cards-grid">
         <div class="stat-card">
-          <div class="stat-icon">🏆</div>
+          <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trophy"></use></svg></div>
           <div class="stat-value" id="kwOverall">-</div>
           <div class="stat-label">Overall Score</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">🔍</div>
+          <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-search"></use></svg></div>
           <div class="stat-value" id="kwVolume">-</div>
           <div class="stat-label">Search volume (추정)</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">⚔️</div>
+          <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-swords"></use></svg></div>
           <div class="stat-value" id="kwCompetition">-</div>
           <div class="stat-label">Competition (추정)</div>
         </div>
@@ -331,7 +371,7 @@
     </nav>
     <nav id="savedBoardTabs" class="saved-board-tabs" aria-label="영상 보드"></nav>
     <div id="savedAiTools" class="saved-ai-tools">
-      <button id="classifySavedBtn" class="ghost-btn" type="button">✨ AI 10개씩 분류</button>
+      <button id="classifySavedBtn" class="ghost-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg> AI 10개씩 분류</button>
       <button id="classificationKeyBtn" class="link-btn" type="button">Gemini API 키 등록</button>
       <p id="classificationStatus" role="status" aria-live="polite"></p>
       <details id="classificationErrorDetails" class="classification-error-details" hidden open>
@@ -445,8 +485,8 @@
         <div class="filter-block">
           <h3>형식</h3>
           <div class="toggle-buttons">
-            <button data-toggle="shortsOnly">📱 Shorts만 보기</button>
-            <button data-toggle="shortsRemove">🚫 Shorts 제거</button>
+            <button data-toggle="shortsOnly"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts만 보기</button>
+            <button data-toggle="shortsRemove"><svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> Shorts 제거</button>
           </div>
         </div>
       </div>
@@ -478,7 +518,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel">
       <header class="modal-head">
-        <h2 id="apiKeyTitle">🔑 YouTube API 키 설정</h2>
+        <h2 id="apiKeyTitle"><svg class="ui-icon" aria-hidden="true"><use href="#ui-key-round"></use></svg> YouTube API 키 설정</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -501,7 +541,7 @@
           발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> → "Create API key"
         </p>
 
-        <h3 class="key-section-title" style="margin-top:24px">💾 데이터 백업 / 복원</h3>
+        <h3 class="key-section-title" style="margin-top:24px"><svg class="ui-icon" aria-hidden="true"><use href="#ui-hard-drive"></use></svg> 데이터 백업 / 복원</h3>
         <p class="hint">
           검색 기록 · 저장한 영상/채널 · 보드 · 영상별 분류 · 차단 목록 · 설정을 JSON 파일로 백업합니다.
           브라우저 기록을 지우거나 다른 기기에서 쓸 때 복원하세요.
@@ -509,9 +549,9 @@
           AI 분류 결과와 근거, 직접 선택한 보드, 미분류 상태도 함께 복원됩니다.
         </p>
         <div class="backup-actions">
-          <button class="ghost-btn" id="exportDataBtn" type="button">⬇️ 백업 다운로드</button>
-          <button class="ghost-btn" id="importDataBtn" type="button">⬆️ 덮어쓰기 복원</button>
-          <button class="ghost-btn" id="mergeDataBtn" type="button">🔀 병합 복원</button>
+          <button class="ghost-btn" id="exportDataBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#ui-download"></use></svg> 백업 다운로드</button>
+          <button class="ghost-btn" id="importDataBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#ui-upload"></use></svg> 덮어쓰기 복원</button>
+          <button class="ghost-btn" id="mergeDataBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#ui-merge"></use></svg> 병합 복원</button>
           <input type="file" id="importDataInput" accept=".json,application/json" hidden />
         </div>
         <p class="hint-small" style="margin-top:6px">
@@ -519,7 +559,7 @@
           <strong>병합</strong>: 저장/보드/차단/기록을 추가하고, 같은 영상의 분류는 최근 수정 내용을 반영합니다.
         </p>
 
-        <h3 class="key-section-title" style="margin-top:24px">☁️ GitHub Gist 클라우드 동기화</h3>
+        <h3 class="key-section-title" style="margin-top:24px"><svg class="ui-icon" aria-hidden="true"><use href="#ui-cloud"></use></svg> GitHub Gist 클라우드 동기화</h3>
         <p class="hint">
           GitHub 계정으로 데이터를 비공개 Gist에 저장해 다른 기기·브라우저에서 불러올 수 있습니다.
         </p>
@@ -529,8 +569,8 @@
           <strong>gist</strong> 권한만 체크 → Generate token
         </p>
         <div class="backup-actions" style="margin-top:10px">
-          <button class="ghost-btn" id="gistSaveBtn" type="button">☁️ Gist에 저장</button>
-          <button class="ghost-btn" id="gistLoadBtn" type="button">⬇️ Gist에서 불러오기</button>
+          <button class="ghost-btn" id="gistSaveBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#ui-cloud"></use></svg> Gist에 저장</button>
+          <button class="ghost-btn" id="gistLoadBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#ui-download"></use></svg> Gist에서 불러오기</button>
         </div>
         <p class="hint-small gist-status" id="gistStatus"></p>
       </div>
@@ -565,7 +605,7 @@
             <div class="hero-info">
               <div class="hero-title-row">
                 <h3 id="detailTitle"></h3>
-                <button class="save-toggle-btn" id="videoSaveToggle" type="button" title="영상 저장">☆</button>
+                <button class="save-toggle-btn" id="videoSaveToggle" type="button" title="영상 저장"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></button>
               </div>
               <div id="detailMeta" class="hero-meta"></div>
               <a id="detailYouTubeBtn" class="detail-link-btn" target="_blank" rel="noopener">유튜브에서 영상 보기 →</a>
@@ -590,32 +630,32 @@
 
           <div class="stat-cards-grid">
             <div class="stat-card">
-              <div class="stat-icon">👁</div>
+              <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-eye"></use></svg></div>
               <div class="stat-value" id="statViews">-</div>
               <div class="stat-label">조회수</div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon">👍</div>
+              <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-thumbs-up"></use></svg></div>
               <div class="stat-value" id="statLikes">-</div>
               <div class="stat-label">좋아요</div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon">💬</div>
+              <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-message-circle"></use></svg></div>
               <div class="stat-value" id="statComments">-</div>
               <div class="stat-label">댓글</div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon">📊</div>
+              <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-chart-column"></use></svg></div>
               <div class="stat-value" id="statContribution">-</div>
               <div class="stat-label">기여도 (채널 평균 대비)</div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon">📅</div>
+              <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar-days"></use></svg></div>
               <div class="stat-value" id="statDays">-</div>
               <div class="stat-label">경과일</div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon">⏱</div>
+              <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-timer"></use></svg></div>
               <div class="stat-value" id="statDuration">-</div>
               <div class="stat-label">재생시간</div>
             </div>
@@ -624,8 +664,8 @@
           <!-- 누적 조회수 추정 그래프 -->
           <section class="growth-section">
             <h4 class="growth-section-title">
-              📈 영상 조회수 성장 추정
-              <span class="growth-disclaimer-inline">⚠️ 추정값 (실시간 추적 아님)</span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> 영상 조회수 성장 추정
+              <span class="growth-disclaimer-inline"><svg class="ui-icon" aria-hidden="true"><use href="#ui-triangle-alert"></use></svg> 추정값 (실시간 추적 아님)</span>
             </h4>
             <header class="growth-header">
               <div class="growth-title-row">
@@ -651,22 +691,22 @@
             <h4>Quick Actions</h4>
             <div class="action-grid">
               <button class="action-btn" data-action="openYT">
-                <span class="action-icon">↗</span><span>Open in YouTube</span>
+                <span class="action-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-external-link"></use></svg></span><span>Open in YouTube</span>
               </button>
               <button class="action-btn" data-action="similarTitles">
-                <span class="action-icon">🔍</span><span>Find similar titles</span>
+                <span class="action-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-search"></use></svg></span><span>Find similar titles</span>
               </button>
               <button class="action-btn" data-action="similarThumbs">
-                <span class="action-icon">🖼</span><span>Find similar thumbnails</span>
+                <span class="action-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-image"></use></svg></span><span>Find similar thumbnails</span>
               </button>
               <button class="action-btn" data-action="copyTitle">
-                <span class="action-icon">📋</span><span>Copy title</span>
+                <span class="action-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-copy"></use></svg></span><span>Copy title</span>
               </button>
               <button class="action-btn" data-action="copyLink">
-                <span class="action-icon">🔗</span><span>Copy link</span>
+                <span class="action-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-link"></use></svg></span><span>Copy link</span>
               </button>
               <button class="action-btn" data-action="addCompetitor">
-                <span class="action-icon">⭐</span><span>Save channel</span>
+                <span class="action-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></span><span>Save channel</span>
               </button>
             </div>
           </section>
@@ -685,7 +725,7 @@
             <div class="channel-hero-info">
               <div class="hero-title-row">
                 <h3 id="channelName"></h3>
-                <button class="save-toggle-btn" id="videoChannelSaveToggle" type="button" title="채널 저장">☆</button>
+                <button class="save-toggle-btn" id="videoChannelSaveToggle" type="button" title="채널 저장"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></button>
               </div>
               <a id="channelYouTubeLink" target="_blank" rel="noopener" class="detail-link-btn">유튜브에서 채널 보기 →</a>
             </div>
@@ -704,8 +744,8 @@
           <!-- 업로드 타임라인 -->
           <section class="channel-timeline-section">
             <h4 class="growth-section-title">
-              📊 영상 업로드 & 조회수 타임라인
-              <span class="growth-disclaimer-inline">⚠️ 각 영상 누적 조회수</span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chart-column"></use></svg> 영상 업로드 & 조회수 타임라인
+              <span class="growth-disclaimer-inline"><svg class="ui-icon" aria-hidden="true"><use href="#ui-triangle-alert"></use></svg> 각 영상 누적 조회수</span>
             </h4>
             <nav class="growth-tabs" id="detailTimelineRangeTabs">
               <button class="growth-tab" data-range="28" type="button">28D</button>
@@ -714,7 +754,7 @@
               <button class="growth-tab" data-range="all" type="button">Max</button>
             </nav>
             <div id="detailChannelTimelineChart" class="growth-chart" style="height:280px; cursor:grab; touch-action:none">
-              <button class="timeline-load-btn" id="detailTimelineLoadBtn" type="button" onclick="loadDetailChannelTimeline()">📊 그래프 불러오기 (~2 units)</button>
+              <button class="timeline-load-btn" id="detailTimelineLoadBtn" type="button" onclick="loadDetailChannelTimeline()"><svg class="ui-icon" aria-hidden="true"><use href="#ui-chart-column"></use></svg> 그래프 불러오기 (~2 units)</button>
             </div>
             <div class="timeline-legend">
               <span class="legend-item"><span class="legend-dot legend-video"></span>일반 영상</span>
@@ -746,7 +786,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel modal-panel-summary">
       <header class="modal-head">
-        <h2>✨ Gemini 영상 요약</h2>
+        <h2><svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg> Gemini 영상 요약</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -760,8 +800,8 @@
         </div>
       </div>
       <footer class="modal-foot">
-        <button class="link-btn" id="summaryCopyBtn">📋 복사</button>
-        <button class="link-btn" id="summaryRegenBtn">🔄 다시 요약</button>
+        <button class="link-btn" id="summaryCopyBtn"><svg class="ui-icon" aria-hidden="true"><use href="#ui-copy"></use></svg> 복사</button>
+        <button class="link-btn" id="summaryRegenBtn"><svg class="ui-icon" aria-hidden="true"><use href="#ui-refresh-cw"></use></svg> 다시 요약</button>
       </footer>
     </div>
   </div>
@@ -771,7 +811,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel">
       <header class="modal-head">
-        <h2>🚫 차단 목록</h2>
+        <h2><svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> 차단 목록</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -802,7 +842,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel">
       <header class="modal-head">
-        <h2>🧪 실험 기능</h2>
+        <h2><svg class="ui-icon" aria-hidden="true"><use href="#ui-flask-conical"></use></svg> 실험 기능</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -810,7 +850,7 @@
         <div class="feature-list">
           <div class="feature-item">
             <div class="feature-info">
-              <div class="feature-name">✨ Gemini 영상 요약</div>
+              <div class="feature-name"><svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg> Gemini 영상 요약</div>
               <div class="feature-desc">제목 옆에 요약 버튼이 표시됩니다. Gemini API 키가 필요합니다.</div>
             </div>
             <label class="switch">
@@ -831,7 +871,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel">
       <header class="modal-head">
-        <h2>⭐ 즐겨찾기 키워드 (<span id="kwFavModalCount">0</span>)</h2>
+        <h2><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> 즐겨찾기 키워드 (<span id="kwFavModalCount">0</span>)</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -850,7 +890,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel">
       <header class="modal-head">
-        <h2>📜 검색 기록</h2>
+        <h2><svg class="ui-icon" aria-hidden="true"><use href="#ui-history"></use></svg> 검색 기록</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -885,7 +925,7 @@
             <div class="channel-hero-info">
               <div class="hero-title-row">
                 <h3 id="cdName"></h3>
-                <button class="save-toggle-btn" id="cdSaveToggle" type="button" title="채널 저장">☆</button>
+                <button class="save-toggle-btn" id="cdSaveToggle" type="button" title="채널 저장"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></button>
               </div>
               <div class="cd-meta-row">
                 <span class="cd-chip" id="cdCountryChip"></span>
@@ -950,8 +990,8 @@
           <!-- 영상 업로드 & 조회수 타임라인 -->
           <section class="channel-timeline-section">
             <h4 class="growth-section-title">
-              📊 영상 업로드 & 조회수 타임라인
-              <span class="growth-disclaimer-inline">⚠️ 각 영상 누적 조회수 (일별 채널 데이터 X)</span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chart-column"></use></svg> 영상 업로드 & 조회수 타임라인
+              <span class="growth-disclaimer-inline"><svg class="ui-icon" aria-hidden="true"><use href="#ui-triangle-alert"></use></svg> 각 영상 누적 조회수 (일별 채널 데이터 X)</span>
             </h4>
             <nav class="growth-tabs" id="timelineRangeTabs">
               <button class="growth-tab" data-range="28" type="button">28D</button>
@@ -965,7 +1005,7 @@
             <div class="timeline-legend">
               <span class="legend-item"><span class="legend-dot legend-video"></span>일반 영상</span>
               <span class="legend-item"><span class="legend-dot legend-shorts"></span>Shorts</span>
-              <span class="legend-item legend-hint">🖱 마우스 휠 = 확대/축소 · 더블클릭 = 리셋</span>
+              <span class="legend-item legend-hint"><svg class="ui-icon" aria-hidden="true"><use href="#ui-mouse"></use></svg> 마우스 휠 = 확대/축소 · 더블클릭 = 리셋</span>
             </div>
           </section>
         </div>
@@ -1002,7 +1042,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel">
       <header class="modal-head">
-        <h2 id="errorTitle">⚠️ 오류</h2>
+        <h2 id="errorTitle"><svg class="ui-icon" aria-hidden="true"><use href="#ui-triangle-alert"></use></svg> 오류</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body">
@@ -1031,6 +1071,6 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <div id="colTooltip" class="col-tooltip" hidden></div>
 
-  <script src="script.js?v=41"></script>
+  <script src="script.js?v=43"></script>
 </body>
 </html>
