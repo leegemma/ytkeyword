@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ytkeyword — YouTube 키워드 분석</title>
-  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="style.css?v=36" />
   <script>
     // 다크모드 깜빡임 방지 — 페이지 렌더 전에 테마 적용
     (function() {
@@ -159,12 +159,14 @@
   <!-- Result controls (preset chips + view toggle) -->
   <section class="results-controls" id="resultsControls" hidden>
     <div class="preset-chips" id="presetChips">
-      <button class="preset-chip" data-preset="outliers" title="구독자 대비 조회수 높은 영상"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> Outliers</button>
-      <button class="preset-chip" data-preset="trending" title="시간당 조회수 높은 영상"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> Trending</button>
+      <button class="preset-chip" data-preset="outliers" title="채널 평균 대비 배수를 경과일의 제곱근으로 나눈 값이 큰 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> Outliers</button>
+      <button class="preset-chip" data-preset="trending" title="게시 후 시간당 평균 조회수가 높은 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> Trending</button>
+      <button class="preset-chip" data-preset="change" title="이전 검색과 비교한 조회수 증가량 순 · 영상별 측정 간격이 다를 수 있습니다">조회수 증가순</button>
       <button class="preset-chip" data-preset="latest" title="최근 게시 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-clock"></use></svg> Latest</button>
       <button class="preset-chip" data-preset="shortsOnly" title="Shorts만 보기"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts</button>
       <button class="preset-chip" data-preset="shortsRemove" title="Shorts 제외"><svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> No Shorts</button>
     </div>
+    <label class="review-filter"><input type="checkbox" id="hideReviewed" /> 검토 완료 숨기기 <span id="reviewedCount"></span></label>
     <button class="ghost-btn" id="blockListBtn" title="차단 목록" hidden>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
       <span id="blockListCount">0</span>
@@ -185,11 +187,14 @@
     </div>
   </section>
 
+  <div id="measurementStatus" class="measurement-status" role="status" hidden></div>
+
   <!-- Bulk actions (선택했을 때 노출) -->
   <div id="bulkActions" class="bulk-actions hidden">
     <span class="bulk-count">
       <svg class="ui-icon" aria-hidden="true"><use href="#ui-check"></use></svg> <span id="selectedCount">0</span>개 선택됨
     </span>
+    <button class="bulk-btn" id="reviewSelectedBtn">검토 완료</button>
     <button class="bulk-btn" id="blockVideosBtn" title="선택한 영상을 차단 목록에 추가 (영구)">
       <svg class="ui-icon" aria-hidden="true"><use href="#ui-trash-2"></use></svg> 영상 제거
     </button>
@@ -206,6 +211,7 @@
     <div id="emptyState" class="empty-state">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <p>검색어를 입력하고 검색 버튼을 클릭하세요.</p>
+      <button type="button" class="ghost-btn" id="showReviewedBtn" hidden>검토 완료 영상 다시 보기</button>
       <button type="button" class="primary-btn" id="registerApiKeyBtn" aria-haspopup="dialog" hidden>YouTube API 키 등록하기</button>
     </div>
 
@@ -222,7 +228,7 @@
             <th>채널명</th>
             <th class="sortable" data-csort="publishedAt">개설일</th>
             <th class="sortable num" data-csort="subscribers">구독자</th>
-            <th class="sortable" data-csort="viewToSubRatio" title="총 조회수 대비 구독자 비율">구독전환률</th>
+            <th class="sortable" data-csort="viewToSubRatio" title="총 조회수 대비 구독자 비율">조회수 대비 구독자</th>
             <th class="sortable" data-csort="dailySubGrowth" title="채널 운영 기간 대비 평균 일일 구독">일평균 구독</th>
             <th class="sortable" data-csort="videoPerformance" title="평균 영상 조회수 ÷ 구독자">영상성과</th>
             <th class="sortable" data-csort="growthSpeed" title="누적 조회수 ÷ 운영일">성장속도</th>
@@ -244,11 +250,11 @@
             <th class="th-title">제목</th>
             <th class="th-actions">액션</th>
             <th class="sortable num" data-sort="viewCount">조회수</th>
-            <th class="sortable num" data-sort="vph" data-tooltip="Views Per Hour&#10;게시 후 지금까지의 시간당 평균 조회수&#10;높을수록 현재 빠르게 확산 중">VPH</th>
+            <th class="sortable num" data-sort="vph" data-tooltip="게시 후 누적 조회수 ÷ 실제 경과 시간&#10;1시간 미만 영상은 시간당 환산값입니다.">평균 VPH</th>
             <th class="sortable num" data-sort="subscriberCount">구독자</th>
-            <th class="sortable" data-sort="contribution" data-tooltip="기여도 = 이 영상 조회수 ÷ 채널 평균 조회수&#10;예) 3.0x → 채널 평균보다 3배 많이 시청됨&#10;채널 내에서 이 영상이 얼마나 기여하는지">기여도</th>
-            <th class="sortable" data-sort="performance" data-tooltip="성과도 = 이 영상 조회수 ÷ 채널 구독자 수&#10;예) 0.5x → 구독자의 50% 수준이 시청&#10;구독자 대비 도달률을 측정">성과도</th>
-            <th class="sortable" data-sort="exposure" data-tooltip="노출 확률 = (좋아요 + 댓글) ÷ 조회수 × 100%&#10;시청자 반응률이 높을수록 알고리즘 추천 가능성 증가&#10;1~3%면 평균, 5% 이상이면 높음">노출 확률</th>
+            <th class="sortable" data-sort="contribution" data-tooltip="조회수 ÷ (채널 총 조회수 ÷ 채널 영상 수)&#10;채널 전체 영상 평균 대비 배수">기여도</th>
+            <th class="sortable" data-sort="performance" data-tooltip="조회수 ÷ 구독자 수&#10;구독자 1천 명에 조회수 1만 회면 10배">성과 배수</th>
+            <th class="sortable" data-sort="engagement" data-tooltip="(좋아요 + 댓글) ÷ 조회수 × 100%&#10;좋아요 수 또는 댓글 수가 없으면 계산하지 않습니다.">참여율</th>
             <th class="sortable num" data-sort="channelVideoCount">총 영상 수</th>
             <th class="sortable" data-sort="publishedAt">게시일</th>
           </tr>
@@ -286,7 +292,7 @@
         <div class="idea-panel">
           <div class="idea-panel-head">
             <span class="idea-panel-title">아웃라이어 영상</span>
-            <span class="idea-badge idea-badge-fire">구독자 대비 조회수 급등</span>
+            <span class="idea-badge idea-badge-fire">채널 평균 대비 고성과</span>
             <span class="idea-panel-sub" id="ideaVideoCount"></span>
           </div>
           <div id="ideaVideoList"></div>
@@ -311,7 +317,7 @@
           <span class="idea-legend-item"><span class="idea-legend-dot idea-legend-b"></span>50–69 (B등급)</span>
           <span class="idea-legend-item"><span class="idea-legend-dot idea-legend-c"></span>~49 (C등급)</span>
         </div>
-        <span class="idea-footnote">아웃라이어 점수 = 채널평균뷰 대비 기여도 ÷ √업로드경과일</span>
+        <span class="idea-footnote">아웃라이어 점수 = 채널 평균 대비 배수 ÷ √경과일 (최소 1일)</span>
       </div>
     </div>
   </section>
@@ -461,7 +467,7 @@
         </div>
 
         <div class="filter-block">
-          <h3>성과도</h3>
+          <h3>성과 배수</h3>
           <div class="tier-buttons" data-filter="performance">
             <button data-tier="worst"><span class="tier-dot worst"></span>Worst<small id="cnt-perf-worst">(0)</small></button>
             <button data-tier="bad"><span class="tier-dot bad"></span>Bad<small id="cnt-perf-bad">(0)</small></button>
@@ -472,8 +478,8 @@
         </div>
 
         <div class="filter-block">
-          <h3>노출 확률</h3>
-          <div class="tier-buttons" data-filter="exposure">
+          <h3>참여율</h3>
+          <div class="tier-buttons" data-filter="engagement">
             <button data-tier="worst"><span class="tier-dot worst"></span>Worst<small id="cnt-exp-worst">(0)</small></button>
             <button data-tier="bad"><span class="tier-dot bad"></span>Bad<small id="cnt-exp-bad">(0)</small></button>
             <button data-tier="normal"><span class="tier-dot normal"></span>Normal<small id="cnt-exp-normal">(0)</small></button>
@@ -608,22 +614,24 @@
                 <button class="save-toggle-btn" id="videoSaveToggle" type="button" title="영상 저장"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></button>
               </div>
               <div id="detailMeta" class="hero-meta"></div>
+              <div id="detailReview"></div>
               <a id="detailYouTubeBtn" class="detail-link-btn" target="_blank" rel="noopener">유튜브에서 영상 보기 →</a>
             </div>
           </div>
 
+          <div id="detailChange" class="detail-change" hidden></div>
           <!-- Key metrics (VidIQ 스타일 pill) -->
           <div class="key-metrics-row">
             <div class="key-metric">
-              <div class="km-label">Engagement</div>
+              <div class="km-label">참여율</div>
               <div class="km-value" id="kmEngagement">-</div>
             </div>
             <div class="key-metric km-highlight">
-              <div class="km-label">Outlier</div>
+              <div class="km-label">성과 배수</div>
               <div class="km-value" id="kmOutlier">-</div>
             </div>
             <div class="key-metric">
-              <div class="km-label">VPH</div>
+              <div class="km-label">평균 VPH</div>
               <div class="km-value" id="kmVph">-</div>
             </div>
           </div>
@@ -637,12 +645,12 @@
             <div class="stat-card">
               <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-thumbs-up"></use></svg></div>
               <div class="stat-value" id="statLikes">-</div>
-              <div class="stat-label">좋아요</div>
+              <div class="stat-label">좋아요 <span id="detailLikeRate"></span></div>
             </div>
             <div class="stat-card">
               <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-message-circle"></use></svg></div>
               <div class="stat-value" id="statComments">-</div>
-              <div class="stat-label">댓글</div>
+              <div class="stat-label">댓글 <span id="detailCommentRate"></span></div>
             </div>
             <div class="stat-card">
               <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-chart-column"></use></svg></div>
@@ -652,7 +660,7 @@
             <div class="stat-card">
               <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar-days"></use></svg></div>
               <div class="stat-value" id="statDays">-</div>
-              <div class="stat-label">경과일</div>
+              <div class="stat-label">게시 후 경과</div>
             </div>
             <div class="stat-card">
               <div class="stat-icon"><svg class="ui-icon" aria-hidden="true"><use href="#ui-timer"></use></svg></div>
@@ -850,6 +858,16 @@
         <div class="feature-list">
           <div class="feature-item">
             <div class="feature-info">
+              <div class="feature-name" id="insightsLabel">영상별 핵심 성과</div>
+              <div class="feature-desc">영상 제목 아래에 구독자 대비 배수, 채널 평균 대비 배수, 참여율을 표시합니다.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" data-feature-key="insights" aria-labelledby="insightsLabel" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="feature-item">
+            <div class="feature-info">
               <div class="feature-name"><svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg> Gemini 영상 요약</div>
               <div class="feature-desc">제목 옆에 요약 버튼이 표시됩니다. Gemini API 키가 필요합니다.</div>
             </div>
@@ -942,8 +960,8 @@
             <div class="stat-card"><div class="stat-value" id="cdAvgLikes">-</div><div class="stat-label">평균 좋아요</div></div>
           </div>
           <div class="stat-cards-grid">
-            <div class="stat-card"><div class="stat-value" id="cdViewToSub">-</div><div class="stat-label">조회수대비 구독전환</div></div>
-            <div class="stat-card"><div class="stat-value" id="cdDailySub">-</div><div class="stat-label">일평균 구독전환</div></div>
+            <div class="stat-card"><div class="stat-value" id="cdViewToSub">-</div><div class="stat-label">조회수 대비 구독자</div></div>
+            <div class="stat-card"><div class="stat-value" id="cdDailySub">-</div><div class="stat-label">운영일당 구독자</div></div>
             <div class="stat-card"><div class="stat-value" id="cdVideoPerf">-</div><div class="stat-label">영상성과</div></div>
             <div class="stat-card"><div class="stat-value" id="cdGrowthSpeed">-</div><div class="stat-label">성장속도</div></div>
           </div>
@@ -1071,6 +1089,7 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <div id="colTooltip" class="col-tooltip" hidden></div>
 
-  <script src="script.js?v=43"></script>
+  <script src="video-insights.js?v=1"></script>
+  <script src="script.js?v=44"></script>
 </body>
 </html>

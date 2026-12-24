@@ -6,6 +6,8 @@
 const STAR_ICON = '<svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg>';
 const LS_KEY_API = 'ytkw:apiKey';
 const LS_KEY_GEMINI = 'ytkw:geminiKey';
+const LS_KEY_REVIEWS = 'ytkw:videoReviews';
+const LS_KEY_HIDE_REVIEWED = 'ytkw:hideReviewed';
 const LS_KEY_HISTORY = 'ytkw:history';
 const LS_KEY_THEME = 'ytkw:theme';
 const LS_KEY_VIEW = 'ytkw:viewMode';
@@ -25,7 +27,7 @@ const GIST_FILENAME = 'ytkeyword-backup.json';
 const ENDPOINT_COSTS = { search: 100, videos: 1, channels: 1, playlistItems: 1 };
 const DAILY_LIMIT = 10000;
 
-const DEFAULT_FEATURES = { summary: false };
+const DEFAULT_FEATURES = { summary: false, insights: true };
 const LS_KEY_REGION = 'ytkw:region';
 const LS_KEY_MODE = 'ytkw:mode';
 
@@ -180,6 +182,7 @@ const videoDurationEl = $('videoDuration');
 const periodEl       = $('period');
 
 /* State */
+let reviews = loadReviews();
 let allResults = [];
 let displayResults = [];
 let hasSearched = false;
@@ -278,7 +281,7 @@ function freshFilters() {
     dateMin: null, dateMax: null,
     contribution: new Set(),
     performance: new Set(),
-    exposure: new Set(),
+    engagement: new Set(),
     shortsOnly: false,
     shortsRemove: false,
   };
@@ -334,7 +337,11 @@ function updateResultVisibility() {
   tableWrap.hidden = !video || viewMode !== 'table' || !displayResults.length;
   cardGrid.hidden = !video || !['cards', 'shorts'].includes(viewMode) || !displayResults.length;
   channelsWrap.hidden = !channel || !displayChannels.length;
-  resultsControls.hidden = !video || !displayResults.length;
+  resultsControls.hidden = !video || !allResults.length;
+  $('measurementStatus').hidden = !video || !allResults.length || !$('measurementStatus').textContent;
+  const hiddenByReview = video && !displayResults.length && $('hideReviewed').checked
+    && applyFiltersToArray(allResults, true).length > 0;
+  $('showReviewedBtn').hidden = !hiddenByReview;
   bulkActions.classList.toggle('hidden', !video || !selectedIds.size);
   const hasResults = video ? displayResults.length : displayChannels.length;
   emptyState.hidden = (!video && !channel) || !!hasResults || !!modeLoading[searchMode];
@@ -345,6 +352,7 @@ function updateResultVisibility() {
   } else if (video) {
     emptyState.querySelector('p').textContent = !hasSearched
       ? '검색어를 입력하고 검색 버튼을 클릭하세요.'
+      : hiddenByReview ? '조건에 맞는 영상을 모두 검토했습니다.'
       : allResults.length ? '필터 조건에 맞는 결과가 없습니다. 필터를 조정해보세요.'
       : '검색 결과가 없습니다. 다른 키워드를 시도하거나 검색 옵션을 바꿔보세요.';
   } else if (channel) {
@@ -416,6 +424,7 @@ function applyViewModeButtonState() {
 function bindEvents() {
   bindModalAccessibility();
   bindBoardEvents();
+  bindReviews();
   cardGrid.addEventListener('click', e => {
     if (e.target.closest('[data-show-all-videos]')) setViewMode('table');
   });
@@ -455,7 +464,7 @@ function bindEvents() {
     if (next === viewMode) return;
     viewMode = next;
     applyViewModeButtonState();
-    if (displayResults.length) renderResults();
+    if (allResults.length) renderResults();
   });
   apiKeyBtn.addEventListener('click', openApiKeyModal);
   $('registerApiKeyBtn').addEventListener('click', openApiKeyModal);
@@ -803,7 +812,7 @@ function bindEvents() {
   });
 
   // Sort columns
-  document.querySelectorAll('th.sortable').forEach((th) => {
+  document.querySelectorAll('th.sortable[data-sort]').forEach((th) => {
     th.addEventListener('click', () => onSort(th.dataset.sort));
   });
 
@@ -895,13 +904,11 @@ function applyPreset(preset) {
       filters[preset === 'shortsOnly' ? 'shortsRemove' : 'shortsOnly'] = false;
     }
     refreshPresetChips();
-    displayResults = applyFiltersToArray(allResults);
-    sortResults();
-    renderResults();
+    refreshVideoResults();
     return;
   }
 
-  // 정렬 프리셋 (outliers / trending / latest)
+  // 정렬 프리셋 (outliers / trending / change / latest)
   // 같은 칩 다시 누름 → 해제 + 이전 정렬로 복원
   if (activePreset === preset) {
     activePreset = null;
@@ -925,7 +932,9 @@ function applyPreset(preset) {
     savedSortOrderBeforePreset = sortOrderEl.value;
   }
 
-  if (preset === 'outliers') {
+  if (preset === 'change') {
+    currentSort = { key: 'viewDelta', dir: 'desc' };
+  } else if (preset === 'outliers') {
     currentSort = { key: 'outlierScore', dir: 'desc' };
   } else if (preset === 'trending') {
     currentSort = { key: 'vph', dir: 'desc' };
@@ -953,13 +962,13 @@ function setViewMode(mode) {
   viewMode = mode;
   localStorage.setItem(LS_KEY_VIEW, mode);
   applyViewModeButtonState();
-  if (displayResults.length) renderResults();
+  if (allResults.length) renderResults();
 }
 
 /* ───────── 영상 디테일 모달 ───────── */
 function handleResultClick(e) {
   // 액션 버튼/체크박스 클릭은 무시
-  if (e.target.closest('.summary-btn, .save-btn, .card-save-btn, .board-picker, input[type="checkbox"]')) return;
+  if (e.target.closest('.review-btn, .summary-btn, .save-btn, .card-save-btn, .board-picker, input[type="checkbox"]')) return;
   const trigger = e.target.closest('[data-detail-id]');
   if (!trigger) return;
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
@@ -1005,7 +1014,6 @@ function openVideoDetail(result) {
 
 async function openSavedVideoDetail(saved) {
   const days = daysSince(saved.publishedAt);
-  const hours = Math.max(1, (Date.now() - new Date(saved.publishedAt).getTime()) / 3600000);
   // 저장된 데이터로 즉시 모달 열기 (부분 데이터)
   const partial = {
     videoId: saved.videoId,
@@ -1014,19 +1022,17 @@ async function openSavedVideoDetail(saved) {
     channelId: saved.channelId || '',
     thumbnail: saved.thumbnail,
     duration: saved.duration || '',
-    viewCount: saved.viewCount || 0,
+    viewCount: saved.viewCount ?? null,
     publishedAt: saved.publishedAt,
     isShorts: saved.isShorts,
     days,
-    hours,
-    vph: (saved.viewCount || 0) / hours,
-    likeCount: 0, commentCount: 0,
-    subscriberCount: 0, channelVideoCount: 0, channelViewCount: 0, channelDays: null,
+    vph: null, likeCount: null, commentCount: null,
+    subscriberCount: null, channelVideoCount: null, channelViewCount: null, channelDays: null,
     channelThumbnail: '', channelDescription: '', channelPublishedAt: '',
     uploadsPlaylistId: '',
     tags: [], description: '',
-    performance: null, recentPerformance: null, contribution: null, exposure: null,
-    performanceTier: null, contributionTier: null, exposureTier: null,
+    performance: null, recentPerformance: null, contribution: null, engagement: null,
+    performanceTier: null, contributionTier: null, engagementTier: null,
   };
   openVideoDetail(partial);
 
@@ -1041,22 +1047,11 @@ async function openSavedVideoDetail(saved) {
     const c = channelData.items?.[0];
     if (!v || !c) return;
 
-    const subs = num(c.statistics?.subscriberCount);
-    const views = num(v.statistics?.viewCount);
-    const likes = num(v.statistics?.likeCount);
-    const comments = num(v.statistics?.commentCount);
-    const channelViews = num(c.statistics?.viewCount);
-    const channelVideoCount = num(c.statistics?.videoCount);
-    const avgVideoViews = channelVideoCount > 0 ? channelViews / channelVideoCount : null;
-    const performance = subs > 0 ? views / subs : null;
-    const contribution = avgVideoViews > 0 ? views / avgVideoViews : null;
-    const exposure = views > 0 ? (likes + comments) / views * 100 : null;
     const durationSec = parseDurationSec(v.contentDetails?.duration);
 
     const full = {
       ...partial,
-      viewCount: views, likeCount: likes, commentCount: comments,
-      subscriberCount: subs, channelVideoCount, channelViewCount: channelViews,
+      ...videoMetrics(v.statistics, c.statistics, saved.publishedAt),
       channelDays: c.snippet?.publishedAt ? daysSince(c.snippet.publishedAt) : null,
       channelThumbnail: c.snippet?.thumbnails?.medium?.url || c.snippet?.thumbnails?.default?.url || '',
       channelDescription: decodeHtml(c.snippet?.description || ''),
@@ -1065,11 +1060,6 @@ async function openSavedVideoDetail(saved) {
       tags: (v.snippet?.tags || []).map(decodeHtml),
       description: decodeHtml(v.snippet?.description || ''),
       duration: formatDuration(durationSec),
-      vph: views / hours,
-      performance, contribution, exposure,
-      performanceTier: rateTier(performance, [0.3, 1, 3, 10]),
-      contributionTier: rateTier(contribution, [0.3, 1, 3, 10]),
-      exposureTier: rateTier(exposure, [0.5, 1.5, 4, 8]),
     };
 
     if (currentDetail?.result?.videoId === saved.videoId) {
@@ -1082,34 +1072,44 @@ async function openSavedVideoDetail(saved) {
   }
 }
 
+function videoMetrics(stats, channel, publishedAt, at) {
+  const m = VideoInsights.metrics(stats, channel, publishedAt, at);
+  return {
+    ...m,
+    performanceTier: rateTier(m.performance, [0.3, 1, 3, 10]),
+    contributionTier: rateTier(m.contribution, [0.3, 1, 3, 10]),
+    engagementTier: rateTier(m.engagement, [0.5, 1.5, 4, 8]),
+  };
+}
+
 function populateVideoTab(r) {
   $('detailThumb').src = r.thumbnail;
   $('detailDuration').textContent = r.duration || '';
   $('detailTitle').textContent = r.title;
   $('detailMeta').textContent =
-    `${fmtCompact(r.viewCount)} views · ${safeStr(r.channelTitle)} · ${fmtDate(r.publishedAt)} · ${r.days}일 전`;
+    `조회수 ${fmt(r.viewCount)} · ${safeStr(r.channelTitle)} · ${fmtDate(r.publishedAt)}`;
   $('detailYouTubeBtn').href = `https://www.youtube.com/watch?v=${r.videoId}`;
 
-  // Key metrics pills (Engagement / Outlier / VPH)
-  $('kmEngagement').textContent = r.exposure != null
-    ? r.exposure.toFixed(1) + '%' : '-';
-  $('kmOutlier').textContent = r.performance != null
-    ? (r.performance >= 100 ? '>100x' : (r.performance >= 10 ? Math.round(r.performance) + 'x' : r.performance.toFixed(1) + 'x'))
-    : '-';
-  $('kmVph').textContent = r.vph != null ? fmtVPHShort(r.vph) : '-';
+  $('kmEngagement').textContent = rateLabel(r.engagement);
+  $('kmOutlier').textContent = fmtMultiplier(r.performance) ?? '–';
+  $('kmVph').textContent = r.vph != null ? metricNumber(r.vph) : '–';
+  $('kmVph').previousElementSibling.textContent = r.vph != null && r.hours < 1 ? '시간당 환산' : '평균 VPH';
+  $('detailLikeRate').textContent = rateLabel(r.likeRate);
+  $('detailCommentRate').textContent = rateLabel(r.commentRate);
+  $('detailReview').innerHTML = reviewButton(r.videoId);
+  showComparisonDetail(r);
 
   // 6장 통계 카드
   $('statViews').textContent  = fmtCompact(r.viewCount);
   $('statLikes').textContent  = fmtCompact(r.likeCount);
   $('statComments').textContent = fmtCompact(r.commentCount);
-  $('statContribution').textContent = r.contribution != null
-    ? (r.contribution >= 10 ? Math.round(r.contribution) + 'x' : r.contribution.toFixed(1) + 'x')
-    : '-';
-  $('statDays').textContent = (r.days || 0) + '일';
+  $('statContribution').textContent = fmtMultiplier(r.contribution) ?? '–';
+  $('statDays').textContent = r.hours > 0 ? intervalLabel(r.hours * 3600000) : (r.days || 0) + '일';
   $('statDuration').textContent = r.duration || '-';
 
   // 누적 조회수 추정 그래프
-  initGrowthChart(r);
+  $('growthChart').closest('.growth-section').hidden = r.viewCount == null;
+  if (r.viewCount != null) initGrowthChart(r);
 
   // 태그 + 설명
   const tagsHtml = (r.tags && r.tags.length)
@@ -1127,7 +1127,7 @@ function populateChannelTab(r) {
   $('chStat2').textContent = fmtCompact(r.channelVideoCount);
   $('chStat3').textContent = r.channelDays != null ? r.channelDays.toLocaleString() + '일' : '-';
   $('chStat4').textContent = fmtCompact(r.channelViewCount);
-  $('chStat5').textContent = r.channelVideoCount > 0
+  $('chStat5').textContent = r.channelVideoCount > 0 && r.channelViewCount != null
     ? fmtCompact(Math.round(r.channelViewCount / r.channelVideoCount))
     : '-';
   $('channelDescription').textContent = r.channelDescription || '소개 없음';
@@ -1539,6 +1539,7 @@ function updateBulkActions() {
   if (n > 0 && searchMode === 'video') {
     bulkActions.classList.remove('hidden');
     selectedCount.textContent = n;
+    $('reviewSelectedBtn').textContent = [...selectedIds].every(isReviewed) ? '검토 취소' : '검토 완료';
   } else {
     bulkActions.classList.add('hidden');
   }
@@ -1581,10 +1582,7 @@ function blockSelectedVideos() {
   selectedIds.clear();
   // 현재 결과에서 제거
   allResults = allResults.filter(r => !blockedVideos.has(r.videoId));
-  displayResults = applyFiltersToArray(allResults);
-  sortResults();
-  renderResults();
-  updateBulkActions();
+  refreshVideoResults();
   updateBlockListButton();
   showToast(`${ids.length}개 영상 차단 — 다음 검색에서도 안 보입니다`);
 }
@@ -1604,10 +1602,7 @@ function blockSelectedChannels() {
   persistBlocks();
   selectedIds.clear();
   allResults = allResults.filter(r => !blockedChannels.has(r.channelId));
-  displayResults = applyFiltersToArray(allResults);
-  sortResults();
-  renderResults();
-  updateBulkActions();
+  refreshVideoResults();
   updateBlockListButton();
   showToast(`${channels.size}개 채널 차단 (해당 채널의 모든 영상 숨김)`);
 }
@@ -1682,7 +1677,7 @@ function setFeature(key, enabled) {
   features[key] = !!enabled;
   localStorage.setItem(LS_KEY_FEATURES, JSON.stringify(features));
   applyFeatureFlags();
-  showToast(`${key} 기능 ${enabled ? '켬' : '끔'}`);
+  showToast(`${key === 'insights' ? '영상별 핵심 성과' : 'Gemini 영상 요약'} 기능 ${enabled ? '켬' : '끔'}`);
 }
 
 /* ───────── 저장한 영상 ───────── */
@@ -2617,6 +2612,7 @@ async function onSearch() {
   if (searchMode === 'keyword') return onKeywordAnalysisSearch();
   if (searchMode === 'idea')    return onIdeaSearch(q, apiKey);
 
+  if (modeLoading.video) return;
   const searchRegion = currentRegion;
   hasSearched = true;
   $('settingsSearchBtn').hidden = false;
@@ -2651,6 +2647,7 @@ async function onSearch() {
       seenPageTokens.add(pageToken);
     }
     if (!videos.length) {
+      clearSelection();
       allResults = [];
       displayResults = [];
       renderResults();
@@ -2670,7 +2667,8 @@ async function onSearch() {
     const channelMap = mapBy(channelStats, 'id');
 
     const regionLangFilter = searchRegion ? REGION_LANG[searchRegion] : null;
-    allResults = videos.filter(v => {
+    const measuredAt = Date.now();
+    const results = videos.filter(v => {
       // 차단된 영상/채널 제외
       const vid = v.id?.videoId;
       const cid = v.snippet?.channelId;
@@ -2682,23 +2680,6 @@ async function onSearch() {
     }).map(v => {
       const d = detailMap[v.id.videoId] || {};
       const c = channelMap[v.snippet.channelId] || {};
-      const subs = num(c.statistics?.subscriberCount);
-      const views = num(d.statistics?.viewCount);
-      const likes = num(d.statistics?.likeCount);
-      const comments = num(d.statistics?.commentCount);
-      const channelViews = num(c.statistics?.viewCount);
-      const channelVideoCount = num(c.statistics?.videoCount);
-      const days = daysSince(v.snippet.publishedAt);
-      const hours = Math.max(1, (Date.now() - new Date(v.snippet.publishedAt).getTime()) / 3600000);
-      const vph = views / hours;
-
-      const performance = subs > 0 ? views / subs : null;
-      const recentPerformance = performance !== null && days > 0 ? performance / days : null;
-      const avgVideoViews = channelVideoCount > 0 ? channelViews / channelVideoCount : null;
-      const contribution = avgVideoViews > 0 ? views / avgVideoViews : null;
-      const exposure = views > 0 ? (likes + comments) / views * 100 : null;
-      const outlierScore = contribution != null ? contribution / Math.sqrt(Math.max(1, days)) : null;
-
       const duration = d.contentDetails?.duration || '';
       const durationSec = parseDurationSec(duration);
       // Shorts 판단: 3분 이하 (YouTube 정의)
@@ -2723,37 +2704,24 @@ async function onSearch() {
         channelPublishedAt: c.snippet?.publishedAt || '',
         channelDays: c.snippet?.publishedAt ? daysSince(c.snippet.publishedAt) : null,
         uploadsPlaylistId: c.contentDetails?.relatedPlaylists?.uploads || '',
-        subscriberCount: subs,
-        viewCount: views,
-        likeCount: likes,
-        commentCount: comments,
-        channelViewCount: channelViews,
-        channelVideoCount,
-        days,
-        hours,
-        vph,
-        performance,
-        recentPerformance,
-        contribution,
-        outlierScore,
-        exposure,
+        ...videoMetrics(d.statistics, c.statistics, v.snippet.publishedAt, measuredAt),
+        measuredAt,
         duration: formatDuration(durationSec),
         durationSec,
         isShorts,
         isPortrait,
-        performanceTier: rateTier(performance, [0.3, 1, 3, 10]),
-        contributionTier: rateTier(contribution, [0.3, 1, 3, 10]),
-        exposureTier: rateTier(exposure, [0.5, 1.5, 4, 8]),
       };
     });
 
+    // 검색이 끝난 시점에만 기록한다. 정렬·필터·상세 보기는 비교 기준을 바꾸지 않는다.
+    await attachMeasurements(results, measuredAt);
+    allResults = results;
+    clearSelection();
     // 검색 기록 저장
     pushHistory(q, 'video');
 
     // 정렬 + 표시
-    displayResults = [...allResults];
-    sortResults();
-    renderResults();
+    refreshVideoResults();
     showToast(`${allResults.length}개 영상 검색됨`);
 
     // 백그라운드: 종횡비 정확히 감지 (썸네일 로드)
@@ -2996,15 +2964,15 @@ async function onSearchChannels(q, apiKey) {
       // 차단된 채널 제외
       return !blockedChannels.has(c.id);
     }).map(c => {
-      const subs   = num(c.statistics?.subscriberCount);
+      const subs = c.statistics?.hiddenSubscriberCount || c.statistics?.subscriberCount == null ? null : num(c.statistics.subscriberCount);
       const views  = num(c.statistics?.viewCount);
       const videoCount = num(c.statistics?.videoCount);
       const publishedAt = c.snippet?.publishedAt || '';
       const days = publishedAt ? Math.max(1, daysSince(publishedAt)) : 1;
       const avgViewPerVideo = videoCount > 0 ? views / videoCount : 0;
 
-      const viewToSubRatio = views > 0 ? (subs / views) * 100 : null; // %
-      const dailySubGrowth = days > 0 ? subs / days : null; // 명/일
+      const viewToSubRatio = subs != null && views > 0 ? (subs / views) * 100 : null; // %
+      const dailySubGrowth = subs != null && days > 0 ? subs / days : null; // 명/일
       const videoPerformance = subs > 0 ? avgViewPerVideo / subs : null; // 배수
       const growthSpeed = days > 0 ? views / days : null; // 일평균 조회수
 
@@ -3165,7 +3133,7 @@ function tierWithValue(val, tier, suffix) {
   if (suffix === '%') {
     label = val < 0.1 ? val.toFixed(2) + '%' : val.toFixed(1) + '%';
   } else if (suffix === 'x') {
-    label = val >= 100 ? '>100x' : (val >= 10 ? Math.round(val) + 'x' : val.toFixed(2) + 'x');
+    label = fmtMultiplier(val);
   } else if (suffix === '명') {
     label = fmtCompact(Math.round(val)) + '/일';
   } else if (suffix === 'v/일') {
@@ -3196,14 +3164,14 @@ async function openChannelDetailById(channelId) {
       showError('채널을 찾을 수 없습니다.\n삭제되었거나 비공개 채널일 수 있습니다.');
       return;
     }
-    const subs = num(c.statistics?.subscriberCount);
+    const subs = c.statistics?.hiddenSubscriberCount || c.statistics?.subscriberCount == null ? null : num(c.statistics.subscriberCount);
     const views = num(c.statistics?.viewCount);
     const videoCount = num(c.statistics?.videoCount);
     const publishedAt = c.snippet?.publishedAt || '';
     const days = publishedAt ? Math.max(1, daysSince(publishedAt)) : 1;
     const avgViewPerVideo = videoCount > 0 ? views / videoCount : 0;
-    const viewToSubRatio = views > 0 ? (subs / views) * 100 : null;
-    const dailySubGrowth = days > 0 ? subs / days : null;
+    const viewToSubRatio = subs != null && views > 0 ? (subs / views) * 100 : null;
+    const dailySubGrowth = subs != null && days > 0 ? subs / days : null;
     const videoPerformance = subs > 0 ? avgViewPerVideo / subs : null;
     const growthSpeed = days > 0 ? views / days : null;
 
@@ -3336,8 +3304,8 @@ async function loadAvgLikes() {
     const ids = (data.items || []).map(it => it.contentDetails.videoId).filter(Boolean);
     if (!ids.length) { $('cdAvgLikes').textContent = '-'; return; }
     const stats = await fetchInBatches('videos', { part: 'statistics' }, ids, apiKey);
-    const likes = stats.map(s => num(s.statistics?.likeCount));
-    const avg = likes.length ? Math.round(likes.reduce((a, b) => a + b, 0) / likes.length) : 0;
+    const likes = stats.filter(s => s.statistics?.likeCount != null).map(s => num(s.statistics.likeCount));
+    const avg = likes.length ? Math.round(likes.reduce((a, b) => a + b, 0) / likes.length) : null;
     currentChannelDetail.avgLikes = avg;
     $('cdAvgLikes').textContent = fmtCompact(avg);
   } catch (err) {
@@ -3608,8 +3576,7 @@ async function loadChannelLatest() {
       const durationSec = parseDurationSec(s.contentDetails?.duration);
       const viewCount = num(s.statistics?.viewCount);
       const publishedAt = it.snippet.publishedAt;
-      const hours = Math.max(1, (Date.now() - new Date(publishedAt).getTime()) / 3600000);
-      const vph = viewCount / hours;
+      const vph = VideoInsights.averageVph(viewCount, publishedAt);
       const performance = chSubs > 0 ? viewCount / chSubs : null;
       const contribution = chAvg > 0 ? viewCount / chAvg : null;
       return {
@@ -3723,11 +3690,10 @@ async function loadChannelTop() {
       const durationSec = parseDurationSec(s.contentDetails?.duration);
       const views = num(s.statistics?.viewCount);
       const publishedAt = v.snippet.publishedAt;
-      const hours = Math.max(1, (Date.now() - new Date(publishedAt).getTime()) / 3600000);
-      const vph = views / hours;
-      const channelAvg = currentChannelDetail.channel.avgViewPerVideo || 1;
+      const vph = VideoInsights.averageVph(views, publishedAt);
+      const channelAvg = currentChannelDetail.channel.avgViewPerVideo;
       const contribution = channelAvg > 0 ? views / channelAvg : null;
-      const subs = currentChannelDetail.channel.subscribers || 1;
+      const subs = currentChannelDetail.channel.subscribers;
       const performance = subs > 0 ? views / subs : null;
       return {
         videoId: v.id.videoId,
@@ -3792,7 +3758,7 @@ function renderTopGrid() {
           ${tierWithValue(it.contribution, it.contributionTier, 'x')}
         </div>
         <div class="top10-stat">
-          <div class="top10-stat-label">성과도</div>
+          <div class="top10-stat-label">성과 배수</div>
           ${tierWithValue(it.performance, it.performanceTier, 'x')}
         </div>
         <div class="top10-stat">
@@ -3835,16 +3801,25 @@ function findMiniVideoInfo(videoId) {
   return null;
 }
 
-function fmtMultiplier(val) {
+function metricNumber(value) {
+  return value.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+}
+
+function fmtMultiplier(val, suffix = 'x') {
   if (val == null) return null;
-  return val >= 100 ? '>100x' : (val >= 10 ? Math.round(val) + 'x' : val.toFixed(1) + 'x');
+  return (val > 0 && val < 0.01 ? '<0.01' : metricNumber(val)) + suffix;
+}
+
+function rateLabel(val) {
+  if (val == null) return '–';
+  return val > 0 && val < 0.01 ? '<0.01%' : metricNumber(val) + '%';
 }
 
 function miniCardHtml(it, isPortrait) {
   const isSaved = savedVideoIds.has(it.videoId);
   const vph = it.vph != null ? it.vph
     : (it.viewCount && it.publishedAt
-        ? it.viewCount / Math.max(1, (Date.now() - new Date(it.publishedAt).getTime()) / 3600000)
+        ? VideoInsights.averageVph(it.viewCount, it.publishedAt)
         : null);
   const perfStr = fmtMultiplier(it.performance);
   const contribStr = fmtMultiplier(it.contribution);
@@ -3862,7 +3837,7 @@ function miniCardHtml(it, isPortrait) {
         <h3 class="card-title">${escapeHtml(it.title)}</h3>
         <div class="card-meta">${fmtCompact(it.viewCount)} views · ${fmtDate(it.publishedAt)}${it.likeCount ? ` · 좋아요 ${fmtCompact(it.likeCount)}` : ''}</div>
         ${hasStats ? `<div class="mini-stats-row">
-          ${perfStr ? `<span class="mini-stat-badge mult-${it.performanceTier || multTier(it.performance)}">성과도 ${perfStr}</span>` : ''}
+          ${perfStr ? `<span class="mini-stat-badge mult-${it.performanceTier || multTier(it.performance)}">성과 배수 ${perfStr}</span>` : ''}
           ${contribStr ? `<span class="mini-stat-badge mult-${it.contributionTier || multTier(it.contribution)}">기여도 ${contribStr}</span>` : ''}
         </div>` : ''}
       </div>
@@ -4457,6 +4432,10 @@ function renderKeywordResults(primary, related) {
 
 /* ───────── 정렬 ───────── */
 function onSort(key) {
+  activePreset = null;
+  savedSortBeforePreset = null;
+  savedSortOrderBeforePreset = null;
+  refreshPresetChips();
   if (currentSort.key === key) {
     currentSort.dir = currentSort.dir === 'desc' ? 'asc' : 'desc';
   } else {
@@ -4470,24 +4449,184 @@ function onSort(key) {
 function sortResults() {
   const { key, dir } = currentSort;
   displayResults.sort((a, b) => {
-    let av, bv;
-    if (key === 'contribution') { av = a.contribution ?? -Infinity; bv = b.contribution ?? -Infinity; }
-    else if (key === 'performance') { av = a.performance ?? -Infinity; bv = b.performance ?? -Infinity; }
-    else if (key === 'exposure') { av = a.exposure ?? -Infinity; bv = b.exposure ?? -Infinity; }
-    else if (key === 'vph') { av = a.vph ?? -Infinity; bv = b.vph ?? -Infinity; }
-    else if (key === 'publishedAt') { av = new Date(a.publishedAt).getTime(); bv = new Date(b.publishedAt).getTime(); }
-    else { av = a[key] ?? -Infinity; bv = b[key] ?? -Infinity; }
+    const av = key === 'publishedAt' ? Date.parse(a.publishedAt) : a[key];
+    const bv = key === 'publishedAt' ? Date.parse(b.publishedAt) : b[key];
+    if (av == null || bv == null) return Number(av == null) - Number(bv == null);
     return dir === 'desc' ? bv - av : av - bv;
   });
   // 헤더 표시
-  document.querySelectorAll('th.sortable').forEach(th => {
+  document.querySelectorAll('th.sortable[data-sort]').forEach(th => {
     th.classList.remove('sort-asc','sort-desc');
     if (th.dataset.sort === key) th.classList.add(`sort-${dir}`);
   });
 }
 
 /* ───────── 렌더링 ───────── */
+/* ───────── 검색 결과 비교 및 검토 ───────── */
+async function attachMeasurements(results, at) {
+  try {
+    const comparisons = await VideoInsights.record(results, at);
+    for (const r of results) {
+      r.change = comparisons.get(r.videoId);
+      r.viewDelta = r.change?.delta ?? null;
+    }
+    $('measurementStatus').textContent = '';
+  } catch (error) {
+    console.warn('조회수 기록 저장 실패', error);
+    $('measurementStatus').textContent = '브라우저에 조회수를 기록할 수 없어 이번 검색은 이전 수치와 비교하지 못했습니다.';
+  }
+}
+
+function intervalLabel(ms) {
+  const minutes = Math.floor(ms / 60000);
+  if (!minutes) return '1분 미만';
+  if (minutes < 60) return minutes + '분';
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours + '시간' + (minutes % 60 ? ' ' + minutes % 60 + '분' : '');
+  return Math.floor(hours / 24) + '일' + (hours % 24 ? ' ' + hours % 24 + '시간' : '');
+}
+
+function changeLabel(change) {
+  const count = (change.delta > 0 ? '+' : '') + fmt(change.delta) + '회';
+  if (change.percent == null) return count;
+  const percent = (change.delta > 0 ? '+' : change.delta < 0 ? '−' : '') + rateLabel(Math.abs(change.percent));
+  return count + ' (' + percent + ')';
+}
+
+function comparisonText(r) {
+  const time = at => {
+    const d = new Date(at);
+    return `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+  const c = r.change;
+  if (!c) return r.change === null ? '첫 기록 · ' + time(r.measuredAt) : '';
+  return `이전  ${time(c.previousAt)} · ${fmt(c.previousViews)}회\n이번  ${time(r.measuredAt)} · ${fmt(r.viewCount)}회`;
+}
+
+function changeHtml(r) {
+  const c = r.change;
+  if (!c) return '';
+  const dir = c.delta > 0 ? 'up' : c.delta < 0 ? 'down' : 'flat';
+  return `<div class="view-change ${dir}" title="${escapeHtml(comparisonText(r))}">
+    <span>${c.elapsed < 60000 ? '직전 검색 대비' : intervalLabel(c.elapsed) + ' 전 대비'}</span> <strong>${escapeHtml(changeLabel(c))}</strong></div>`;
+}
+
+function showComparisonDetail(r) {
+  const el = $('detailChange');
+  const text = comparisonText(r);
+  el.hidden = !text;
+  el.textContent = text;
+  if (r.change) {
+    el.insertAdjacentHTML('afterbegin', changeHtml(r));
+    if (r.change.elapsed >= 3600000) {
+      el.append('\n구간 평균 ' + metricNumber(r.change.hourly) + '회/시간');
+    }
+  }
+}
+
+function insightsHtml(r) {
+  const factor = (name, value) => value == null ? '' :
+    `<span>${name} <b class="${value >= 10 ? 'exceptional' : value >= 3 ? 'strong' : ''}">${escapeHtml(fmtMultiplier(value, '배'))}</b></span>`;
+  const rates = '좋아요율 ' + rateLabel(r.likeRate) + ' · 댓글률 ' + rateLabel(r.commentRate);
+  return `<div class="video-insights" data-feature="insights">
+      ${factor('구독자 대비', r.performance)}
+      ${factor('채널 평균 대비', r.contribution)}
+      <span title="${escapeHtml(rates)}">참여율 <b>${escapeHtml(rateLabel(r.engagement))}</b></span>
+    </div>${changeHtml(r)}`;
+}
+
+function loadReviews() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(LS_KEY_REVIEWS) || '[]');
+    return new Map(entries.map(entry => [entry.videoId, entry]));
+  } catch { return new Map(); }
+}
+
+function isReviewed(id) {
+  return reviews.get(id)?.reviewed === true;
+}
+
+function reviewButton(id) {
+  const checked = isReviewed(id);
+  return `<button type="button" class="review-btn" data-review-id="${escapeHtml(id)}" aria-pressed="${checked}"
+    title="${checked ? '검토 완료 취소' : '이 영상을 검토 완료로 표시'}">
+    <svg class="ui-icon" aria-hidden="true"><use href="#ui-check"></use></svg>
+    ${checked ? '검토 취소' : '검토 완료'}</button>`;
+}
+
+function updateReviews(ids, reviewed) {
+  // 취소 기록도 남겨서 이전 백업을 병합해도 완료 상태로 되돌아가지 않게 한다.
+  const next = loadReviews();
+  const updatedAt = Date.now();
+  ids.forEach(videoId => next.set(videoId, { videoId, reviewed, updatedAt }));
+  try {
+    localStorage.setItem(LS_KEY_REVIEWS, JSON.stringify([...next.values()]));
+  } catch {
+    showToast('검토 상태를 저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.');
+    return;
+  }
+  reviews = next;
+  if (currentDetail && ids.includes(currentDetail.result.videoId)) {
+    $('detailReview').innerHTML = reviewButton(currentDetail.result.videoId);
+  }
+  ids.forEach(id => selectedIds.delete(id));
+  refreshVideoResults();
+  showToast(`${ids.length}개 영상 검토 ${reviewed ? '완료' : '취소'}`);
+}
+
+function refreshVideoResults() {
+  displayResults = applyFiltersToArray(allResults);
+  sortResults();
+  renderResults();
+}
+
+function bindReviews() {
+  const toggle = $('hideReviewed');
+  window.addEventListener('storage', event => {
+    if (event.key !== LS_KEY_REVIEWS) return;
+    reviews = loadReviews();
+    if (allResults.length) refreshVideoResults();
+    if (currentDetail) $('detailReview').innerHTML = reviewButton(currentDetail.result.videoId);
+  });
+  toggle.checked = localStorage.getItem(LS_KEY_HIDE_REVIEWED) !== 'false';
+  toggle.addEventListener('change', () => {
+    refreshVideoResults();
+    try { localStorage.setItem(LS_KEY_HIDE_REVIEWED, String(toggle.checked)); }
+    catch { showToast('숨김 설정은 이번 화면에만 적용됩니다.'); }
+  });
+  $('showReviewedBtn').addEventListener('click', () => {
+    if (toggle.checked) toggle.click();
+    toggle.focus();
+  });
+  $('reviewSelectedBtn').addEventListener('click', () => {
+    const ids = [...selectedIds];
+    if (ids.length) updateReviews(ids, !ids.every(isReviewed));
+  });
+  for (const container of [resultsBody, cardGrid, $('detailReview')]) {
+    container.addEventListener('click', e => {
+      const button = e.target.closest('[data-review-id]');
+      if (!button) return;
+      e.stopPropagation();
+      const id = button.dataset.reviewId;
+      updateReviews([id], !isReviewed(id));
+      if (container === $('detailReview')) container.querySelector('button')?.focus();
+    });
+  }
+}
+
 function renderResults() {
+  const visibleIds = new Set(displayResults.map(r => r.videoId));
+  for (const id of selectedIds) {
+    if (viewMode !== 'table' || !visibleIds.has(id)) selectedIds.delete(id);
+  }
+  updateBulkActions();
+  const reviewed = applyFiltersToArray(allResults, true).filter(r => isReviewed(r.videoId)
+    && (viewMode !== 'shorts' || r.isShorts)).length;
+  $('reviewedCount').textContent = '(' + reviewed + ')';
+  const changeSort = $('presetChips').querySelector('[data-preset="change"]');
+  const compared = displayResults.filter(r => r.change && (viewMode !== 'shorts' || r.isShorts)).length;
+  changeSort.hidden = !compared && activePreset !== 'change';
+  changeSort.textContent = '조회수 증가순 (' + compared + ')';
   setModeCount('video', viewMode === 'shorts' ? displayResults.filter(r => r.isShorts).length : displayResults.length);
   if (thumbCount) thumbCount.textContent = `(${displayResults.length})`;
   if (displayResults.length) {
@@ -4510,6 +4649,7 @@ function renderTable() {
       </td>
       <td>
         <a class="title-cell" href="https://www.youtube.com/watch?v=${r.videoId}" target="_blank" rel="noopener" data-detail-id="${r.videoId}">${escapeHtml(r.title)}</a>
+        ${insightsHtml(r)}
       </td>
       <td class="cell-actions">
         ${boardPickerHtml(r.videoId, 'board-picker-inline')}
@@ -4519,6 +4659,7 @@ function renderTable() {
         <button class="summary-btn ${hasCachedSummary(r.videoId) ? 'has-cache' : ''}" data-summary-id="${r.videoId}" data-feature="summary" type="button" title="Gemini로 영상 요약">
           <svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg>
         </button>
+        <div class="review-action">${reviewButton(r.videoId)}</div>
       </td>
       <td class="num-cell">${fmt(r.viewCount)}</td>
       <td class="num-cell">${fmtVPH(r.vph)}</td>
@@ -4528,7 +4669,7 @@ function renderTable() {
       </td>
       <td>${multBadgeCell(r.contribution, r.contributionTier, 'x')}</td>
       <td>${multBadgeCell(r.performance, r.performanceTier, 'x')}</td>
-      <td>${multBadgeCell(r.exposure, r.exposureTier, '%')}</td>
+      <td>${multBadgeCell(r.engagement, r.engagementTier, '%')}</td>
       <td class="num-cell">${fmt(r.channelVideoCount)}</td>
       <td class="num-cell">${fmtDate(r.publishedAt)}</td>
     </tr>
@@ -4583,14 +4724,16 @@ function cardHtml(r, isPortrait) {
         <img src="${r.thumbnail}" alt="" loading="lazy" />
         ${multiplierBadge(r.performance)}
         ${savedVideoIds.has(r.videoId) ? '<span class="saved-badge"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> 저장됨</span>' : ''}
-        <span class="vph-pill">${fmtVPH(r.vph)}</span>
+        ${r.vph == null ? '' : `<span class="vph-pill">${fmtVPH(r.vph)}</span>`}
         ${r.duration ? `<span class="duration-overlay">${r.duration}</span>` : ''}
       </a>
       ${boardPickerHtml(r.videoId)}
       <div class="card-info">
         <h3 class="card-title">${escapeHtml(r.title)}</h3>
-        <div class="card-channel" title="${escapeHtml(r.channelTitle)}">${escapeHtml(r.channelTitle)} · 구독자 ${fmtCompact(r.subscriberCount)}</div>
-        <div class="card-meta">${fmtCompact(r.viewCount)} views · ${fmtDate(r.publishedAt)}</div>
+        ${insightsHtml(r)}
+        <div class="card-channel" title="${escapeHtml(r.channelTitle)}"><span>${escapeHtml(r.channelTitle)}</span><span>구독자 ${fmtCompact(r.subscriberCount)}</span></div>
+        <div class="card-meta">조회수 ${fmtCompact(r.viewCount)} · ${fmtDate(r.publishedAt)}</div>
+        ${reviewButton(r.videoId)}
         <button class="card-save-btn ${savedVideoIds.has(r.videoId) ? 'saved' : ''}" data-save-id="${r.videoId}" type="button" title="${savedVideoIds.has(r.videoId) ? '저장 해제' : '저장'}">
           ${STAR_ICON}
         </button>
@@ -4611,7 +4754,7 @@ function multTier(val) {
 function multiplierBadge(val) {
   if (val === null || val === undefined || isNaN(val)) return '';
   const tier = multTier(val);
-  const label = val >= 100 ? '>100x' : (val >= 10 ? Math.round(val) + 'x' : val.toFixed(1) + 'x');
+  const label = fmtMultiplier(val);
   return `<span class="mult-badge mult-${tier}">${label}</span>`;
 }
 
@@ -4619,9 +4762,9 @@ function multBadgeCell(val, tier, suffix) {
   if (val === null || val === undefined || isNaN(val)) return `<span class="dash-text">-</span>`;
   let label;
   if (suffix === 'x') {
-    label = val >= 100 ? '>100x' : (val >= 10 ? Math.round(val) + 'x' : val.toFixed(1) + 'x');
+    label = fmtMultiplier(val);
   } else if (suffix === '%') {
-    label = val.toFixed(1) + '%';
+    label = rateLabel(val);
   } else {
     label = String(val);
   }
@@ -4652,7 +4795,8 @@ function statsLine(arr) {
   const sum = nums.reduce((a, b) => a + b, 0);
   const avg = Math.round(sum / nums.length);
   const sorted = [...nums].sort((a,b)=>a-b);
-  const median = sorted[Math.floor(sorted.length / 2)];
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   return `합계: ${fmtCompact(sum)} · 평균: ${fmtCompact(avg)} · 중앙값: ${fmtCompact(median)}`;
 }
 
@@ -4661,7 +4805,7 @@ function updateTierCounts() {
   const fields = [
     ['contributionTier','cnt-cont-'],
     ['performanceTier','cnt-perf-'],
-    ['exposureTier','cnt-exp-'],
+    ['engagementTier','cnt-exp-'],
   ];
   for (const [field, prefix] of fields) {
     for (const t of tiers) {
@@ -4676,21 +4820,27 @@ function updateFilterPreviewCount() {
   filterResultCount.textContent = applyFiltersToArray(allResults).length;
 }
 
-function applyFiltersToArray(arr) {
+function applyFiltersToArray(arr, includeReviewed = false) {
+  const hide = !includeReviewed && $('hideReviewed').checked;
   return arr.filter(r => {
+    if (hide && isReviewed(r.videoId)) return false;
+    if (r.viewCount == null && (filters.viewMin !== null || filters.viewMax !== null)) return false;
     if (filters.viewMin !== null && r.viewCount < filters.viewMin) return false;
     if (filters.viewMax !== null && r.viewCount > filters.viewMax) return false;
+    if (r.subscriberCount == null && (filters.subMin !== null || filters.subMax !== null)) return false;
     if (filters.subMin !== null && r.subscriberCount < filters.subMin) return false;
     if (filters.subMax !== null && r.subscriberCount > filters.subMax) return false;
+    if (r.likeCount == null && (filters.likeMin !== null || filters.likeMax !== null)) return false;
     if (filters.likeMin !== null && r.likeCount < filters.likeMin) return false;
     if (filters.likeMax !== null && r.likeCount > filters.likeMax) return false;
+    if (r.channelVideoCount == null && (filters.videoCountMin !== null || filters.videoCountMax !== null)) return false;
     if (filters.videoCountMin !== null && r.channelVideoCount < filters.videoCountMin) return false;
     if (filters.videoCountMax !== null && r.channelVideoCount > filters.videoCountMax) return false;
     if (filters.dateMin) { if (new Date(r.publishedAt) < new Date(filters.dateMin)) return false; }
     if (filters.dateMax) { if (new Date(r.publishedAt) > new Date(filters.dateMax + 'T23:59:59')) return false; }
     if (filters.contribution.size && !filters.contribution.has(r.contributionTier)) return false;
     if (filters.performance.size && !filters.performance.has(r.performanceTier)) return false;
-    if (filters.exposure.size && !filters.exposure.has(r.exposureTier)) return false;
+    if (filters.engagement.size && !filters.engagement.has(r.engagementTier)) return false;
     if (filters.shortsOnly && !r.isShorts) return false;
     if (filters.shortsRemove && r.isShorts) return false;
     return true;
@@ -4698,9 +4848,7 @@ function applyFiltersToArray(arr) {
 }
 
 function applyFilters() {
-  displayResults = applyFiltersToArray(allResults);
-  sortResults();
-  renderResults();
+  refreshVideoResults();
   filterModal.classList.add('hidden');
 }
 
@@ -4882,12 +5030,10 @@ function triggerSettingsResearch() {
 }
 
 function handleSortOrderChange() {
-  if (!hasSearched) return;
-  const q = keywordInput.value.trim();
-  if (!q) return;
   const v = sortOrderEl.value;
   // 클라이언트 정렬: 재검색 없이 즉시 재정렬
   if (v === 'performance' || v === 'recent') {
+    if (searchMode !== 'video') return;
     const keyMap = { performance: 'performance', recent: 'recentPerformance' };
     currentSort = { key: keyMap[v], dir: 'desc' };
     activePreset = null;
@@ -4935,7 +5081,8 @@ function timeAgo(ts) {
 function exportCsv() {
   const exportedResults = viewMode === 'shorts' ? displayResults.filter(video => video.isShorts) : displayResults;
   if (!exportedResults.length) { showToast('내보낼 결과가 없습니다'); return; }
-  const headers = ['순위','제목','채널명','구독자','채널 총 영상수','채널 총 조회수','조회수','VPH','좋아요','댓글','성과 배수','최신 성과도','기여도(배)','노출확률(%)','경과일','재생시간','게시일','영상 링크','채널 링크'];
+  const headers = ['순위','제목','채널명','구독자','채널 총 영상수','채널 총 조회수','조회수','게시 후 평균 VPH','좋아요','댓글','성과 배수','최신 성과도','기여도(배)','참여율(%)','경과일','재생시간','게시일(UTC)','영상 링크','채널 링크',
+    '좋아요율(%)','댓글률(%)','이전 측정(UTC)','이번 측정(UTC)','이전 조회수','조회수 증감','증감률(%)','측정 간격(초)','검토 완료'];
   const rows = exportedResults.map((r, i) => [
     i + 1,
     r.title,
@@ -4950,12 +5097,17 @@ function exportCsv() {
     r.performance?.toFixed(2) ?? '',
     r.recentPerformance?.toFixed(4) ?? '',
     r.contribution?.toFixed(2) ?? '',
-    r.exposure?.toFixed(2) ?? '',
+    r.engagement?.toFixed(2) ?? '',
     r.days,
     r.duration,
     new Date(r.publishedAt).toISOString().slice(0, 19).replace('T',' '),
     `https://www.youtube.com/watch?v=${r.videoId}`,
     `https://www.youtube.com/channel/${r.channelId}`,
+    r.likeRate?.toFixed(2), r.commentRate?.toFixed(2),
+    r.change ? new Date(r.change.previousAt).toISOString() : '',
+    new Date(r.measuredAt).toISOString(), r.change?.previousViews, r.viewDelta,
+    r.change?.percent?.toFixed(2), r.change ? r.change.elapsed / 1000 : '',
+    isReviewed(r.videoId) ? 'Y' : 'N',
   ]);
   const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
@@ -4999,8 +5151,9 @@ function csvCell(v) {
 
 /* ───────── 유틸 ───────── */
 function num(x) { return Number(x || 0); }
-function fmt(n) { return n.toLocaleString('ko-KR'); }
+function fmt(n) { return n == null ? '–' : n.toLocaleString('ko-KR'); }
 function fmtCompact(n) {
+  if (n == null) return '–';
   if (n >= 1e8) return (n/1e8).toFixed(1) + '억';
   if (n >= 1e4) return (n/1e4).toFixed(1) + '만';
   if (n >= 1e3) return (n/1e3).toFixed(1) + 'k';
@@ -5379,6 +5532,7 @@ function mergeImportedData(newData) {
   mergeArrayById('ytkw:savedChannels', newData['ytkw:savedChannels'], 'channelId', 'savedAt');
   // 즐겨찾기 키워드 (keyword 기준)
   mergeArrayById('ytkw:savedKeywords', newData['ytkw:savedKeywords'], 'keyword', 'at');
+  mergeArrayById(LS_KEY_REVIEWS, newData[LS_KEY_REVIEWS], 'videoId', 'updatedAt');
   // 차단 영상 (ID 배열, 합집합)
   mergeIdArray('ytkw:blockedVideos', newData['ytkw:blockedVideos']);
   // 차단 채널 (객체, 키 기준 merge)
@@ -5397,7 +5551,7 @@ function mergeImportedData(newData) {
     }
   });
   // 설정값 — 기존이 없을 때만 새 값 사용 (현재 사용자 설정 존중)
-  ['ytkw:apiKey','ytkw:geminiKey','ytkw:theme','ytkw:viewMode','ytkw:region','ytkw:mode','ytkw:features'].forEach(k => {
+  ['ytkw:apiKey','ytkw:geminiKey','ytkw:theme','ytkw:viewMode','ytkw:region','ytkw:mode','ytkw:features',LS_KEY_HIDE_REVIEWED].forEach(k => {
     if (!localStorage.getItem(k) && newData[k]) {
       localStorage.setItem(k, newData[k]);
     }
