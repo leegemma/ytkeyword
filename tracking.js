@@ -43,6 +43,7 @@ const Tracker = (() => {
     });
     if (currentDetail?.result) detail(currentDetail.result);
     render();
+    if(!quotaModal.classList.contains('hidden')) renderQuotaModal();
   }
 
   function connectModal() {
@@ -230,6 +231,10 @@ const Tracker = (() => {
 
   function open() {
     render();
+    refreshIfNeeded();
+  }
+
+  function refreshIfNeeded() {
     if(token && (!snapshot || Date.now()-snapshot.at>60000)) load();
   }
 
@@ -315,5 +320,5 @@ const Tracker = (() => {
       if(!document.hidden && searchMode==='tracking' && token && !$('hotCriteria')?.contains(document.activeElement)) load();
     },300000);
   }
-  return {init,button,open,detail};
+  return {init,button,open,detail,refreshIfNeeded,usage:()=>snapshot && {calls:snapshot.calls,at:snapshot.at}};
 })();

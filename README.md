@@ -44,6 +44,12 @@ https://leegemma.github.io/ytkeyword/
 
 개인용 한도는 영상 36개와 채널 8개입니다. 서버는 미국 태평양 시간으로 일일 API 호출 1,500회에 도달하면 다음 수집 묶음을 보류합니다. 기존 검색과 같은 키를 쓰면 프로젝트 할당량을 공유합니다. 수집 기록은 최근 29일간 보관합니다. **추적 종료**는 해당 서버 기록도 삭제하며 기기 연결 해제는 서버 수집을 중단하지 않습니다.
 
+### 일일 사용량
+
+상단 **유닛**에서 [YouTube 기본 할당량](https://developers.google.com/youtube/data/determine_quota_cost)인 검색 100회와 기타 조회 10,000유닛을 따로 표시합니다. 검색은 결과 페이지마다 1회이며 자동 추적은 기타 조회만 사용합니다. 두 한도는 태평양 시간 자정에 초기화됩니다.
+
+이 브라우저와 연결한 추적 서버의 기록을 합친 추정치입니다. 다른 기기나 앱의 사용량, 개별 프로젝트의 한도는 [Google Cloud 할당량](https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas)에서 확인하세요. 브라우저 기록 초기화는 실제 할당량에 영향을 주지 않습니다.
+
 ### 서버 관리
 
 Cloudflare Workers와 D1을 사용합니다. `tracker/wrangler.example.jsonc`를 `tracker/wrangler.jsonc`로 복사한 뒤 D1 ID와 허용할 프런트엔드 출처를 지정합니다. D1에 `tracker/schema.sql`을 적용하고 Workers 비밀값 `YOUTUBE_KEY`와 `TRACK_TOKEN`(무작위 32바이트를 base64url로 인코딩한 43자)을 설정합니다. 다른 서버에 배포할 때는 `tracking.js`의 endpoint와 연결 파일의 사이트 주소도 변경합니다. 배포 명령은 `wrangler deploy -c tracker/wrangler.jsonc`입니다. 서버 키를 클라이언트 코드나 저장소에 넣지 마세요.

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ytkeyword — YouTube 키워드 분석</title>
-  <link rel="stylesheet" href="style.css?v=37" />
+  <link rel="stylesheet" href="style.css?v=38" />
   <script>
     // 다크모드 깜빡임 방지 — 페이지 렌더 전에 테마 적용
     (function() {
@@ -101,7 +101,7 @@
       <button class="ghost-btn" id="kwFavBtn" title="즐겨찾기 키워드" hidden>
         <svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> <span id="kwFavBtnCount">0</span>
       </button>
-      <button class="ghost-btn" id="quotaBtn" title="API 유닛 사용량">
+      <button class="ghost-btn" id="quotaBtn" title="YouTube API 사용량 (추정)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         유닛
       </button>
@@ -119,11 +119,11 @@
   <section class="settings-bar">
     <label>키워드당
       <select id="maxResults">
-        <option value="10">10개 (20 units)</option>
-        <option value="25">25개 (100 units)</option>
-        <option value="50" selected>50개 (100 units)</option>
-        <option value="100">100개 (200 units)</option>
-        <option value="200">200개 (400 units)</option>
+        <option value="10">10개 (검색 약 1회)</option>
+        <option value="25">25개 (검색 약 1회)</option>
+        <option value="50" selected>50개 (검색 약 1회)</option>
+        <option value="100">100개 (검색 약 2회)</option>
+        <option value="200">200개 (검색 약 4회)</option>
       </select>
     </label>
     <label>정렬
@@ -271,16 +271,16 @@
       <p class="idea-intro-text">주제를 검색창에 입력하고 검색하세요.</p>
       <p class="idea-intro-sub">예: 요리, 운동, 부업, 어린이교육, 영어공부</p>
       <span class="idea-unit-note">
-        1회 스캔 최대 <strong>102 유닛</strong>
+        1회 스캔 <strong>검색 1회 + 최대 2유닛</strong>
         <span class="idea-unit-tip-wrap">
           <button type="button" class="idea-unit-info-btn" aria-label="유닛 소모 내역" aria-expanded="false" aria-controls="ideaUnitTip">i</button>
           <span class="idea-unit-tip" id="ideaUnitTip">
             <span class="iut-title">유닛 소모 내역</span>
-            <span class="iut-row"><span class="iut-call">search.list (영상 50개)</span><span class="iut-cost">100 유닛</span></span>
+            <span class="iut-row"><span class="iut-call">search.list (영상 50개)</span><span class="iut-cost">검색 1회</span></span>
             <span class="iut-row"><span class="iut-call">videos.list (통계·상세)</span><span class="iut-cost">1 유닛</span></span>
             <span class="iut-row"><span class="iut-call">channels.list (채널 평균뷰)</span><span class="iut-cost">1 유닛</span></span>
             <span class="iut-divider"></span>
-            <span class="iut-total"><span>합계</span><span class="iut-total-val">최대 102 유닛</span></span>
+            <span class="iut-total"><span>합계</span><span class="iut-total-val">검색 1회 + 최대 2유닛</span></span>
             <span class="iut-note">검색 결과가 없으면 통계 조회 유닛은 사용하지 않습니다.</span>
           </span>
         </span>
@@ -328,7 +328,7 @@
     <p class="kw-disclaimer">* Search volume·Competition은 YouTube Data API로 해당 키워드 상위 노출 영상의 조회수·구독자수를 분석한 <b>추정치</b>입니다. VidIQ/TubeBuddy 등 실제 검색 트래픽 데이터가 아닙니다.</p>
 
     <p class="kw-empty" id="kwEmpty">키워드를 입력하고 분석 버튼을 클릭하세요.</p>
-    <p class="kw-loading" id="kwLoading" hidden>분석 중... (검색 1회당 API 유닛 약 200 소모)</p>
+    <p class="kw-loading" id="kwLoading" hidden>분석 중... (연관어 포함 최대 검색 2회 + 4유닛)</p>
 
     <div id="kwResults" hidden>
       <div class="stat-cards-grid">
@@ -545,12 +545,12 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel" style="max-width:420px">
       <header class="modal-head">
-        <h2>API 유닛 사용량</h2>
+        <h2>YouTube API 사용량 (추정)</h2>
         <button class="modal-close" data-close aria-label="닫기">×</button>
       </header>
       <div class="modal-body" id="quotaModalBody"></div>
       <footer class="modal-foot">
-        <button class="link-btn" id="quotaResetBtn">오늘 기록 초기화</button>
+        <button class="link-btn" id="quotaResetBtn">브라우저 기록만 초기화</button>
         <button class="primary-btn" data-close>닫기</button>
       </footer>
     </div>
@@ -819,7 +819,7 @@
         <div class="detail-pane hidden" data-pane="popular">
           <h4 class="pane-heading">이 채널의 인기 영상</h4>
           <div id="popularGrid" class="mini-grid">
-            <p class="loading-text">탭을 누르면 로딩됩니다 (API quota 100 units 사용)</p>
+            <p class="loading-text">탭을 누르면 로딩됩니다 (검색 1회 + 최대 1유닛)</p>
           </div>
         </div>
       </div>
@@ -1085,7 +1085,7 @@
             <button class="top10-tab" data-top10="shorts" type="button">인기 Shorts TOP 10</button>
           </div>
           <div id="cdTopGrid" class="mini-grid">
-            <p class="loading-text">탭을 누르면 로딩됩니다 (API quota 약 100 units)</p>
+            <p class="loading-text">탭을 누르면 로딩됩니다 (검색 1회 + 최대 1유닛)</p>
           </div>
         </div>
       </div>
@@ -1128,7 +1128,7 @@
 
   <script src="video-insights.js?v=1"></script>
   <script src="tracking-math.js?v=1"></script>
-  <script src="tracking.js?v=2"></script>
-  <script src="script.js?v=45"></script>
+  <script src="tracking.js?v=3"></script>
+  <script src="script.js?v=46"></script>
 </body>
 </html>

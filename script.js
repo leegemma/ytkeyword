@@ -24,9 +24,6 @@ const LS_KEY_QUOTA = 'ytkw:quotaUsage';
 const LS_KEY_GITHUB_PAT = 'ytkw:githubPat';
 const LS_KEY_GIST_ID = 'ytkw:gistId';
 const GIST_FILENAME = 'ytkeyword-backup.json';
-const ENDPOINT_COSTS = { search: 100, videos: 1, channels: 1, playlistItems: 1 };
-const DAILY_LIMIT = 10000;
-
 const DEFAULT_FEATURES = { summary: false, insights: true };
 const LS_KEY_REGION = 'ytkw:region';
 const LS_KEY_MODE = 'ytkw:mode';
@@ -1007,7 +1004,7 @@ function openVideoDetail(result) {
     cBtn.classList.toggle('saved', isSaved);
   }
   // 이전 영상의 인기 영상 그리드 잔존 리셋
-  $('popularGrid').innerHTML = '<p class="loading-text">탭을 누르면 로딩됩니다 (API quota 100 units 사용)</p>';
+  $('popularGrid').innerHTML = '<p class="loading-text">탭을 누르면 로딩됩니다 (검색 1회 + 최대 1유닛)</p>';
   switchDetailTab('video');
   detailModal.classList.remove('hidden');
   // 이전 영상에서 내려 본 위치를 남기지 않고 제목·썸네일부터 표시한다.
@@ -1199,7 +1196,7 @@ async function loadChannelRecent() {
 async function loadChannelPopular() {
   if (!currentDetail) return;
   const channelId = currentDetail.result.channelId;
-  $('popularGrid').innerHTML = '<p class="loading-text">로딩 중... (API quota 100 units 사용)</p>';
+  $('popularGrid').innerHTML = '<p class="loading-text">로딩 중... (검색 1회 + 최대 1유닛)</p>';
   try {
     const apiKey = getApiKey();
     const search = await ytFetch('search', {
@@ -2442,58 +2439,73 @@ function getGeminiKey() { return localStorage.getItem(LS_KEY_GEMINI) || ''; }
 function openQuotaModal() {
   renderQuotaModal();
   quotaModal.classList.remove('hidden');
+  Tracker.refreshIfNeeded();
+}
+
+function quotaDay(at = Date.now()) {
+  return new Date(at).toLocaleDateString('sv-SE', { timeZone:'America/Los_Angeles' });
+}
+
+function quotaResetAt(now) {
+  const day = quotaDay(now);
+  // 태평양 자정은 UTC 07시 또는 08시. 전환일은 실제 현지 날짜로 판별한다.
+  const midnight = Date.parse(day + 'T00:00:00Z') + 86400000;
+  const summer = midnight + 7*3600000;
+  return quotaDay(summer) === day ? summer + 3600000 : summer;
+}
+
+function quotaCounts() {
+  const today = quotaDay();
+  let prior;
+  try { prior = JSON.parse(localStorage.getItem(LS_KEY_QUOTA)); } catch {}
+  const usage = { date:today, version:2, breakdown:{search:0, videos:0, channels:0, playlistItems:0} };
+  const legacy = prior && !prior.version;
+  if (!prior || prior.date !== (legacy ? new Date().toLocaleDateString('en-CA') : today)) return usage;
+  for (const key of Object.keys(usage.breakdown)) {
+    const value = prior.breakdown?.[key];
+    if (Number.isSafeInteger(value) && value >= 0) {
+      usage.breakdown[key] = legacy && key==='search' ? Math.round(value/100) : value;
+    }
+  }
+  if (legacy) {
+    try { localStorage.setItem(LS_KEY_QUOTA, JSON.stringify(usage)); } catch {}
+  }
+  return usage;
 }
 
 function renderQuotaModal() {
-  const today = new Date().toLocaleDateString('en-CA');
-  let usage;
-  try { usage = JSON.parse(localStorage.getItem(LS_KEY_QUOTA)); } catch (_) {}
-  if (!usage || usage.date !== today) usage = { date: today, total: 0, breakdown: {} };
-
-  const pct = Math.min(100, (usage.total / DAILY_LIMIT) * 100);
-  const remaining = Math.max(0, DAILY_LIMIT - usage.total);
-  const barColor = pct >= 90 ? '#ef4444' : pct >= 60 ? '#f59e0b' : '#22c55e';
-
-  const EP_LABEL = { search: '검색 (search.list)', videos: '영상 정보 (videos.list)', channels: '채널 정보 (channels.list)', playlistItems: '재생목록 (playlistItems.list)' };
-  const rows = Object.entries(usage.breakdown)
-    .sort(([, a], [, b]) => b - a)
-    .map(([ep, units]) => {
-      const calls = Math.round(units / (ENDPOINT_COSTS[ep] || 1));
-      return `<tr><td>${EP_LABEL[ep] || ep}</td><td class="quota-td-num">${calls}회</td><td class="quota-td-num">${units.toLocaleString()}</td></tr>`;
-    }).join('');
-
-  // 다음 리셋: 태평양 자정 기준 (UTC+0 기준 08:00 = PDT 자정)
-  const nowUtc = Date.now();
-  const nextResetUtc = (() => {
-    const d = new Date();
-    d.setUTCHours(8, 0, 0, 0); // PDT 자정 = UTC 07:00 (여름), PST = UTC 08:00
-    if (d.getTime() <= nowUtc) d.setUTCDate(d.getUTCDate() + 1);
-    return d;
-  })();
-  const diffMs = nextResetUtc - nowUtc;
-  const diffH = Math.floor(diffMs / 3600000);
-  const diffM = Math.floor((diffMs % 3600000) / 60000);
-  const resetTimeStr = nextResetUtc.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: true });
-  const resetStr = `${diffH}시간 ${diffM}분 후 초기화 (${resetTimeStr})`;
-
-  $('quotaModalBody').innerHTML = `
-    <div class="quota-summary">
-      <span class="quota-used-num">${usage.total.toLocaleString()}</span>
-      <span class="quota-limit-label"> / ${DAILY_LIMIT.toLocaleString()} units</span>
-    </div>
-    <div class="quota-bar-wrap">
-      <div class="quota-bar-fill" style="width:${pct.toFixed(1)}%;background:${barColor}"></div>
-    </div>
-    <div class="quota-meta">
-      <span>남은 유닛 <strong>${remaining.toLocaleString()}</strong></span>
-      <span>${resetStr}</span>
-    </div>
+  const now=Date.now();
+  const counts=quotaCounts().breakdown;
+  const server=Tracker.usage();
+  const current=server && Number.isSafeInteger(server.calls) && server.calls>=0 && quotaDay(server.at)===quotaDay(now);
+  const local=counts.videos+counts.channels+counts.playlistItems;
+  const total=local+(current ? server.calls : 0);
+  const bar=(name,count,limit,unit)=>{
+    const pct=Math.min(100,100*count/limit);
+    const color=pct>=90?'var(--red)':pct>=60?'var(--orange)':'var(--green)';
+    return `<div class="quota-meta"><strong>${name}</strong><span>약 ${fmt(Math.max(0,limit-count))}${unit} 남음</span></div>
+      <div class="quota-summary"><span class="quota-used-num">${fmt(count)}</span>
+        <span class="quota-limit-label"> / ${fmt(limit)}${unit}</span></div>
+      <div class="quota-bar-wrap"><div class="quota-bar-fill" style="width:${pct}%;background:${color}"></div></div>`;
+  };
+  const when=new Date(quotaResetAt(now)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const time=current ? new Date(server.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}) : '';
+  $('quotaModalBody').innerHTML=`
+    ${bar('검색 · 이 브라우저',counts.search,100,'회')}
+    ${bar('기타 조회 · '+(current?'브라우저 + 추적':'이 브라우저'),total,10000,'유닛')}
     <table class="quota-table">
-      <thead><tr><th>엔드포인트</th><th>호출</th><th>유닛</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="3" class="quota-empty">오늘 API 호출 없음</td></tr>'}</tbody>
+      <thead><tr><th>기타 조회 내역</th><th class="quota-td-num">사용 유닛</th></tr></thead>
+      <tbody>
+        <tr><td>영상 정보</td><td class="quota-td-num">${fmt(counts.videos)}</td></tr>
+        <tr><td>채널 정보</td><td class="quota-td-num">${fmt(counts.channels)}</td></tr>
+        <tr><td>업로드 목록</td><td class="quota-td-num">${fmt(counts.playlistItems)}</td></tr>
+        <tr><td>자동 추적 ${time ? '· '+time+' 기준' : ''}</td><td class="quota-td-num">${current?fmt(server.calls):'미집계'}</td></tr>
+      </tbody>
     </table>
-    <p class="hint-small" style="margin-top:14px">search.list = 100 units · videos/channels/playlistItems = 1 unit · 일일 한도 10,000 units</p>
-  `;
+    <p class="hint-small">초기화 ${when} · 미국 태평양 자정</p>
+    <p class="hint-small">추적 서버는 하루 1,500유닛에 도달하면 다음 수집을 보류합니다. 검색 횟수는 쓰지 않습니다.</p>
+    <p class="hint-small">기본 한도 기준 추정치입니다. 다른 기기와 앱의 사용량은 제외됩니다. 브라우저와 서버가 같은 프로젝트를 사용할 때만 합계가 유효합니다.
+      <a href="https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas" target="_blank" rel="noopener">Google Cloud 실제 할당량 확인</a></p>`;
 }
 
 function openApiKeyModal() {
@@ -3677,7 +3689,7 @@ function sortLatestItems(items) {
 async function loadChannelTop() {
   if (!currentChannelDetail) return;
   const grid = $('cdTopGrid');
-  grid.innerHTML = '<p class="loading-text">로딩 중... (API quota 약 100 units)</p>';
+  grid.innerHTML = '<p class="loading-text">로딩 중... (검색 1회 + 최대 1유닛)</p>';
   try {
     const apiKey = getApiKey();
     if (!apiKey) { grid.innerHTML = '<p class="empty-text">API 키 필요</p>'; return; }
@@ -3904,7 +3916,7 @@ async function ytFetch(endpoint, params) {
   if (!res.ok || data.error) {
     const msg = data.error?.message || `HTTP ${res.status}`;
     if (data.error?.errors?.[0]?.reason === 'quotaExceeded') {
-      throw new Error('일일 API quota 초과. 내일 다시 시도하거나 새 키를 사용하세요.');
+      throw new Error('YouTube API 할당량을 초과했습니다. 유닛 화면에서 초기화 시각과 프로젝트 한도를 확인하세요.');
     }
     throw new Error(msg);
   }
@@ -3912,14 +3924,10 @@ async function ytFetch(endpoint, params) {
 }
 
 function trackQuota(endpoint) {
-  const today = new Date().toLocaleDateString('en-CA');
-  let usage;
-  try { usage = JSON.parse(localStorage.getItem(LS_KEY_QUOTA)); } catch (_) {}
-  if (!usage || usage.date !== today) usage = { date: today, total: 0, breakdown: {} };
-  const cost = ENDPOINT_COSTS[endpoint] || 1;
-  usage.total += cost;
-  usage.breakdown[endpoint] = (usage.breakdown[endpoint] || 0) + cost;
-  localStorage.setItem(LS_KEY_QUOTA, JSON.stringify(usage));
+  const usage = quotaCounts();
+  if (!Object.hasOwn(usage.breakdown, endpoint)) return;
+  usage.breakdown[endpoint]++;
+  try { localStorage.setItem(LS_KEY_QUOTA, JSON.stringify(usage)); } catch {}
 }
 
 /* ───────── 아이디어 탭 ─────────
