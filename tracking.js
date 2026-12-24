@@ -204,10 +204,16 @@ const Tracker = (() => {
     if (!busy) status.textContent=message || (enabled?
       `영상 ${videos.length}/${snapshot.limits.video} · 채널 ${channels.length}/${snapshot.limits.channel} · 오늘 서버 API ${snapshot.calls}회 (미국 태평양 시간) · ${time(snapshot.at)} 갱신`:
       token?'서버 기록 확인 중…':'이 기기에 전용 연결 키를 등록하세요.');
-    status.classList.toggle('watch-down',!!message);
+    const heartbeat=snapshot?.scheduler;
+    const late=heartbeat && (!heartbeat.succeeded || Date.now()-heartbeat.checked>15*60000);
+    if(enabled && !busy && !message) {
+      status.textContent+=!heartbeat?' · 첫 자동 점검 대기 중':
+        ' · 서버 자동 점검 '+time(heartbeat.checked)+(late?' (지연 또는 실패)':'');
+    }
+    status.classList.toggle('watch-down',!!message || !!late);
     $('trackIntro').innerHTML=tab==='hot'?hotForm():tab==='saved'?
       '<p class="track-note">이 브라우저에서 저장한 영상입니다. 별표와 추적은 독립적으로 관리됩니다. 추적 전 과거 구간은 복원되지 않습니다.</p>':
-      '<p class="track-note">자동 주기 · 영상은 게시 후 1일까지 30분, 3일까지 1시간, 7일까지 3시간, 이후 12시간마다 수집합니다. 채널은 1시간마다 확인합니다. 예약 후 최대 15분 차이가 날 수 있습니다.</p>';
+      '<p class="track-note">자동 주기 · 영상은 게시 후 1일까지 30분, 3일까지 1시간, 7일까지 3시간, 이후 12시간마다 수집합니다. 채널은 1시간마다 확인합니다. 서버가 5분마다 수집 대상을 확인합니다.</p>';
     const target=$('trackRows');
     const expanded=new Set([...target.querySelectorAll('details[open]')].map(el=>el.closest('article').dataset.watchRow+el.className));
     const empty={

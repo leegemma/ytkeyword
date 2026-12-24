@@ -44,7 +44,8 @@ async function dashboard(env,now) {
     row.period = period(row,now);
     return row;
   });
-  return { rows, limits, calls:await usage(env.DB,now), at:now };
+  const scheduler = await env.DB.prepare('SELECT checked,succeeded FROM scheduler WHERE id=1').first();
+  return { rows, limits, calls:await usage(env.DB,now), at:now, scheduler };
 }
 
 async function update(request,env,now) {
@@ -110,6 +111,13 @@ export default {
     }
   },
   async scheduled(event,env) {
-    await tick(env,Date.now());
+    let succeeded=0;
+    try {
+      await tick(env,Date.now());
+      succeeded=1;
+    } finally {
+      await bind(env.DB,'INSERT OR REPLACE INTO scheduler(id,checked,succeeded) VALUES(1,?,?)',
+        Date.now(),succeeded).run();
+    }
   },
 };
