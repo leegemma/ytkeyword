@@ -287,6 +287,7 @@ function freshFilters() {
 /* ───────── 초기화 ───────── */
 function init() {
   bindEvents();
+  Discovery.init();
   Tracker.init();
   applyViewModeButtonState();
   applyFeatureFlags();
@@ -318,9 +319,10 @@ function applySearchMode() {
     : isKeywordMode ? '분석할 키워드 입력 (예: 다이어트 레시피)'
     : isIdeaMode ? '아이디어를 찾을 주제 입력 (예: 요리, 운동, 부업)'
     : '단어 또는 문장 입력';
-  document.querySelector('.toolbar-left').hidden = isSavedMode || tracking;
-  exportCsvBtn.hidden = isSavedMode || tracking;
-  historyBtn.hidden = isSavedMode || tracking || !getHistoryForMode().length;
+  const exploring = isIdeaMode && Discovery.active();
+  document.querySelector('.toolbar-left').hidden = isSavedMode || tracking || exploring;
+  exportCsvBtn.hidden = isSavedMode || tracking || exploring;
+  historyBtn.hidden = isSavedMode || tracking || exploring || !getHistoryForMode().length;
   filterBtn.hidden = isUtilMode;
   kwFavBtn.hidden = !isKeywordMode;
   document.querySelector('.settings-bar').hidden = isUtilMode;
@@ -329,6 +331,7 @@ function applySearchMode() {
   ideaSection.hidden = !isIdeaMode;
   savedSection.hidden = !isSavedMode;
   resultCountEl.textContent = `${modeCounts[searchMode]}개`;
+  if (isIdeaMode) Discovery.open();
   updateResultVisibility();
 }
 
@@ -366,7 +369,7 @@ function updateResultVisibility() {
 
 function setModeCount(mode, count) {
   modeCounts[mode] = count;
-  if (searchMode === mode) resultCountEl.textContent = `${count}개`;
+  if (searchMode === mode && !(mode === 'idea' && Discovery.active())) resultCountEl.textContent = `${count}개`;
 }
 
 function setModeLoading(mode, loading) {
@@ -510,7 +513,7 @@ function bindEvents() {
   exportCsvBtn.addEventListener('click', () => searchMode === 'keyword' ? exportKwCsv() : exportCsv());
 
   // 프리셋 칩
-  document.querySelectorAll('.preset-chip').forEach(b => {
+  document.querySelectorAll('.preset-chip[data-preset]').forEach(b => {
     b.addEventListener('click', () => applyPreset(b.dataset.preset));
   });
   // 뷰 모드 토글
@@ -2479,7 +2482,8 @@ function renderQuotaModal() {
   const server=Tracker.usage();
   const current=server && Number.isSafeInteger(server.calls) && server.calls>=0 && quotaDay(server.at)===quotaDay(now);
   const local=counts.videos+counts.channels+counts.playlistItems;
-  const total=local+(current ? server.calls : 0);
+  const countries=current ? server.countries : null;
+  const total=local+(current ? server.calls : 0)+(countries?.units||0);
   const bar=(name,count,limit,unit)=>{
     const pct=Math.min(100,100*count/limit);
     const color=pct>=90?'var(--red)':pct>=60?'var(--orange)':'var(--green)';
@@ -2491,7 +2495,8 @@ function renderQuotaModal() {
   const when=new Date(quotaResetAt(now)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
   const time=current ? new Date(server.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}) : '';
   $('quotaModalBody').innerHTML=`
-    ${bar('검색 · 이 브라우저',counts.search,100,'회')}
+    ${bar('검색 · '+(countries?'브라우저 + 국가 비교':'이 브라우저'),counts.search+(countries?.searches||0),100,'회')}
+    <p class="hint-small">브라우저 ${fmt(counts.search)}회 · 국가 비교 ${countries?fmt(countries.searches)+' / 10회':'미집계'}</p>
     ${bar('기타 조회 · '+(current?'브라우저 + 추적':'이 브라우저'),total,10000,'유닛')}
     <table class="quota-table">
       <thead><tr><th>기타 조회 내역</th><th class="quota-td-num">사용 유닛</th></tr></thead>
@@ -2500,6 +2505,7 @@ function renderQuotaModal() {
         <tr><td>채널 정보</td><td class="quota-td-num">${fmt(counts.channels)}</td></tr>
         <tr><td>업로드 목록</td><td class="quota-td-num">${fmt(counts.playlistItems)}</td></tr>
         <tr><td>자동 추적 ${time ? '· '+time+' 기준' : ''}</td><td class="quota-td-num">${current?fmt(server.calls):'미집계'}</td></tr>
+        <tr><td>국가 비교</td><td class="quota-td-num">${countries?fmt(countries.units):'미집계'}</td></tr>
       </tbody>
     </table>
     <p class="hint-small">초기화 ${when} · 미국 태평양 자정</p>
@@ -2735,6 +2741,7 @@ async function onSearch() {
     // 검색이 끝난 시점에만 기록한다. 정렬·필터·상세 보기는 비교 기준을 바꾸지 않는다.
     await attachMeasurements(results, measuredAt);
     allResults = results;
+    Discovery.record(results);
     clearSelection();
     // 검색 기록 저장
     pushHistory(q, 'video');
@@ -4043,7 +4050,8 @@ async function onIdeaSearch(q, apiKey) {
     const detailMap  = mapBy(videoStats,   'id');
     const channelMap = mapBy(channelStats, 'id');
 
-    const enriched = videos.map(v => {
+    const measuredAt=Date.now();
+    const sample = videos.map(v => {
       const d    = detailMap[v.id.videoId]        || {};
       const c    = channelMap[v.snippet.channelId] || {};
       const views             = num(d.statistics?.viewCount);
@@ -4057,13 +4065,21 @@ async function onIdeaSearch(q, apiKey) {
       const durationSec       = parseDurationSec(d.contentDetails?.duration || '');
       return {
         videoId:      v.id.videoId,
+        channelId:    v.snippet.channelId,
+        measuredAt,
+        duration:     formatDuration(durationSec),
+        isShorts:     durationSec>0 && durationSec<=180,
+        viewCount:    d.statistics?.viewCount==null ? null : views,
+        subscriberCount: c.statistics?.hiddenSubscriberCount || c.statistics?.subscriberCount==null ? null : subs,
         title:        decodeHtml(v.snippet.title),
         channelTitle: decodeHtml(v.snippet.channelTitle),
         thumbnail:    v.snippet.thumbnails?.medium?.url || v.snippet.thumbnails?.default?.url || '',
         publishedAt:  v.snippet.publishedAt,
         views, subs, days, durationSec, outlierScore, avgVideoViews,
       };
-    }).filter(v => v.outlierScore != null);
+    });
+    Discovery.record(sample);
+    const enriched=sample.filter(v=>v.outlierScore!=null);
 
     enriched.sort((a, b) => b.outlierScore - a.outlierScore);
     const topOutliers = enriched.slice(0, 5);

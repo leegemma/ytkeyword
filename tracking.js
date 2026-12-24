@@ -43,6 +43,7 @@ const Tracker = (() => {
     });
     if (currentDetail?.result) detail(currentDetail.result);
     render();
+    Discovery.trackingUpdated();
     if(!quotaModal.classList.contains('hidden')) renderQuotaModal();
   }
 
@@ -238,6 +239,24 @@ const Tracker = (() => {
     if(token && (!snapshot || Date.now()-snapshot.at>60000)) load();
   }
 
+  async function countries(command) {
+    const key=token;
+    if(!key) throw new Error('추적 탭에서 개인 서버를 연결하세요.');
+    const options={headers:{Authorization:'Bearer '+key},cache:'no-store',credentials:'omit',
+      redirect:'error',signal:AbortSignal.timeout(45000)};
+    if(command) {
+      options.method='POST';
+      options.headers['Content-Type']='application/json';
+      options.body=JSON.stringify(command);
+    }
+    const response=await fetch(endpoint.replace('/tracks','/countries'),options);
+    const data=await response.json();
+    if(token!==key || !response.ok || !Array.isArray(data.samples))
+      throw new Error(data.error||'국가 비교 정보를 불러올 수 없습니다.');
+    if(command) await load();
+    return data;
+  }
+
   function execute(id,kind,action,interval=0) {
     if (busy) { showToast('진행 중인 요청을 먼저 완료합니다.'); return; }
     if (!token) { connectModal(); return; }
@@ -320,5 +339,6 @@ const Tracker = (() => {
       if(!document.hidden && searchMode==='tracking' && token && !$('hotCriteria')?.contains(document.activeElement)) load();
     },300000);
   }
-  return {init,button,open,detail,refreshIfNeeded,usage:()=>snapshot && {calls:snapshot.calls,at:snapshot.at}};
+  return {init,button,open,detail,refreshIfNeeded,countries,connected:()=>!!token,
+    samples:()=>[...rows.values()],usage:()=>snapshot && {calls:snapshot.calls,at:snapshot.at,countries:snapshot.countries}};
 })();

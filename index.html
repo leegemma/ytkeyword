@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ytkeyword — YouTube 키워드 분석</title>
-  <link rel="stylesheet" href="style.css?v=38" />
+  <link rel="stylesheet" href="style.css?v=39" />
   <script>
     // 다크모드 깜빡임 방지 — 페이지 렌더 전에 테마 적용
     (function() {
@@ -57,12 +57,12 @@
   </svg>
   <!-- Mode tabs (영상 찾기 / 채널 찾기) -->
   <nav class="mode-tabs" id="modeTabs" role="tablist" aria-label="분석 모드">
-    <button class="mode-tab active" data-mode="video" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-video"></use></svg> 영상 찾기</button>
+    <button class="mode-tab active" data-new="1" data-mode="video" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-video"></use></svg> 영상 찾기</button>
     <button class="mode-tab" data-mode="channel" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-tv"></use></svg> 채널 찾기</button>
     <button class="mode-tab" data-mode="keyword" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-key-round"></use></svg> 키워드 분석</button>
-    <button class="mode-tab" data-mode="idea" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> 아이디어</button>
+    <button class="mode-tab" data-new="3" data-mode="idea" role="tab"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> 아이디어</button>
     <button class="mode-tab" id="savedListBtn" data-mode="saved" role="tab" aria-controls="savedSection"><svg class="ui-icon" aria-hidden="true"><use href="#ui-bookmark"></use></svg> 저장 <span id="savedListCount" class="saved-count">0</span></button>
-    <button class="mode-tab" id="trackingTab" data-mode="tracking" role="tab" aria-controls="trackingSection"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> 추적 <span class="saved-count" id="trackCount">0</span></button>
+    <button class="mode-tab" data-new="2" id="trackingTab" data-mode="tracking" role="tab" aria-controls="trackingSection"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> 추적 <span class="saved-count" id="trackCount">0</span></button>
   </nav>
 
   <!-- Top toolbar -->
@@ -101,7 +101,7 @@
       <button class="ghost-btn" id="kwFavBtn" title="즐겨찾기 키워드" hidden>
         <svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg> <span id="kwFavBtnCount">0</span>
       </button>
-      <button class="ghost-btn" id="quotaBtn" title="YouTube API 사용량 (추정)">
+      <button class="ghost-btn" data-new="2" id="quotaBtn" title="YouTube API 사용량 (추정)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         유닛
       </button>
@@ -162,12 +162,13 @@
     <div class="preset-chips" id="presetChips">
       <button class="preset-chip" data-preset="outliers" title="채널 평균 대비 배수를 경과일의 제곱근으로 나눈 값이 큰 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> Outliers</button>
       <button class="preset-chip" data-preset="trending" title="게시 후 시간당 평균 조회수가 높은 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trending-up"></use></svg> Trending</button>
-      <button class="preset-chip" data-preset="change" title="이전 검색과 비교한 조회수 증가량 순 · 영상별 측정 간격이 다를 수 있습니다">조회수 증가순</button>
+      <button class="preset-chip" data-new="1" data-preset="change" title="이전 검색과 비교한 조회수 증가량 순 · 영상별 측정 간격이 다를 수 있습니다">조회수 증가순</button>
+      <button class="preset-chip" type="button" id="openSpread" data-new="3">소재 확산</button>
       <button class="preset-chip" data-preset="latest" title="최근 게시 순"><svg class="ui-icon" aria-hidden="true"><use href="#ui-clock"></use></svg> Latest</button>
       <button class="preset-chip" data-preset="shortsOnly" title="Shorts만 보기"><svg class="ui-icon" aria-hidden="true"><use href="#ui-smartphone"></use></svg> Shorts</button>
       <button class="preset-chip" data-preset="shortsRemove" title="Shorts 제외"><svg class="ui-icon" aria-hidden="true"><use href="#ui-ban"></use></svg> No Shorts</button>
     </div>
-    <label class="review-filter"><input type="checkbox" id="hideReviewed" /> 검토 완료 숨기기 <span id="reviewedCount"></span></label>
+    <label data-new="1" class="review-filter"><input type="checkbox" id="hideReviewed" /> 검토 완료 숨기기 <span id="reviewedCount"></span></label>
     <button class="ghost-btn" id="blockListBtn" title="차단 목록" hidden>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
       <span id="blockListCount">0</span>
@@ -248,14 +249,14 @@
           <tr>
             <th class="cb"><input type="checkbox" id="selectAll" /></th>
             <th class="th-thumb">썸네일 <span class="thumb-count" id="thumbCount"></span></th>
-            <th class="th-title">제목</th>
+            <th class="th-title">제목 <span data-feature="insights" data-new="1">· 핵심 성과</span></th>
             <th class="th-actions">액션</th>
             <th class="sortable num" data-sort="viewCount">조회수</th>
             <th class="sortable num" data-sort="vph" data-tooltip="게시 후 누적 조회수 ÷ 실제 경과 시간&#10;1시간 미만 영상은 시간당 환산값입니다.">평균 VPH</th>
             <th class="sortable num" data-sort="subscriberCount">구독자</th>
             <th class="sortable" data-sort="contribution" data-tooltip="조회수 ÷ (채널 총 조회수 ÷ 채널 영상 수)&#10;채널 전체 영상 평균 대비 배수">기여도</th>
             <th class="sortable" data-sort="performance" data-tooltip="조회수 ÷ 구독자 수&#10;구독자 1천 명에 조회수 1만 회면 10배">성과 배수</th>
-            <th class="sortable" data-sort="engagement" data-tooltip="(좋아요 + 댓글) ÷ 조회수 × 100%&#10;좋아요 수 또는 댓글 수가 없으면 계산하지 않습니다.">참여율</th>
+            <th class="sortable" data-sort="engagement" data-tooltip="(좋아요 + 댓글) ÷ 조회수 × 100%&#10;좋아요 수 또는 댓글 수가 없으면 계산하지 않습니다."><span data-new="1">참여율</span></th>
             <th class="sortable num" data-sort="channelVideoCount">총 영상 수</th>
             <th class="sortable" data-sort="publishedAt">게시일</th>
           </tr>
@@ -267,6 +268,18 @@
 
   <!-- 아이디어 탭 -->
   <section class="idea-section" id="ideaSection" hidden>
+    <nav class="track-nav discover-nav" id="discoveryNav" aria-label="아이디어 도구">
+      <button type="button" data-discover="search" aria-pressed="true">아이디어 검색</button>
+      <button type="button" data-discover="spread" data-new="3">소재 확산</button>
+      <button type="button" data-discover="countries" data-new="3">국가 비교</button>
+      <button type="button" data-discover="personal" data-new="3">맞춤 추천</button>
+    </nav>
+    <section class="discovery" id="discovery" hidden>
+      <div id="discoveryControls"></div>
+      <p class="discover-note" id="discoverMessage" role="status" hidden></p>
+      <div id="discoverBody"></div>
+    </section>
+    <div id="ideaScan">
     <div class="idea-intro" id="ideaIntro">
       <p class="idea-intro-text">주제를 검색창에 입력하고 검색하세요.</p>
       <p class="idea-intro-sub">예: 요리, 운동, 부업, 어린이교육, 영어공부</p>
@@ -320,6 +333,7 @@
         </div>
         <span class="idea-footnote">아웃라이어 점수 = 채널 평균 대비 배수 ÷ √경과일 (최소 1일)</span>
       </div>
+    </div>
     </div>
   </section>
 
@@ -376,10 +390,10 @@
       </div>
     </header>
     <nav class="track-nav" aria-label="추적 항목">
-      <button data-watch-tab="video">영상</button>
-      <button data-watch-tab="hot"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> 급상승</button>
-      <button data-watch-tab="channel">채널</button>
-      <button data-watch-tab="saved">저장 성과</button>
+      <button data-new="2" data-watch-tab="video">영상</button>
+      <button data-new="2" data-watch-tab="hot"><svg class="ui-icon" aria-hidden="true"><use href="#ui-flame"></use></svg> 급상승</button>
+      <button data-new="2" data-watch-tab="channel">채널</button>
+      <button data-new="2" data-watch-tab="saved">저장 성과</button>
     </nav>
     <div id="trackIntro"></div>
     <div id="trackRows"></div>
@@ -650,7 +664,7 @@
                 <button class="save-toggle-btn" id="videoSaveToggle" type="button" title="영상 저장"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></button>
               </div>
               <div id="detailMeta" class="hero-meta"></div>
-              <div id="detailReview"></div> <span id="detailTracking"></span>
+              <div data-new="1" id="detailReview"></div> <span data-new="2" id="detailTracking"></span>
               <a id="detailYouTubeBtn" class="detail-link-btn" target="_blank" rel="noopener">유튜브에서 영상 보기 →</a>
             </div>
           </div>
@@ -660,7 +674,7 @@
           <!-- Key metrics (VidIQ 스타일 pill) -->
           <div class="key-metrics-row">
             <div class="key-metric">
-              <div class="km-label">참여율</div>
+              <div data-new="1" class="km-label">참여율</div>
               <div class="km-value" id="kmEngagement">-</div>
             </div>
             <div class="key-metric km-highlight">
@@ -772,7 +786,7 @@
                 <h3 id="channelName"></h3>
                 <button class="save-toggle-btn" id="videoChannelSaveToggle" type="button" title="채널 저장"><svg class="ui-icon" aria-hidden="true"><use href="#ui-star"></use></svg></button>
               </div>
-              <span id="detailTrackChannel"></span> <a id="channelYouTubeLink" target="_blank" rel="noopener" class="detail-link-btn">유튜브에서 채널 보기 →</a>
+              <span data-new="2" id="detailTrackChannel"></span> <a id="channelYouTubeLink" target="_blank" rel="noopener" class="detail-link-btn">유튜브에서 채널 보기 →</a>
             </div>
           </div>
           <div class="stat-cards-grid">
@@ -895,7 +909,7 @@
         <div class="feature-list">
           <div class="feature-item">
             <div class="feature-info">
-              <div class="feature-name" id="insightsLabel">영상별 핵심 성과</div>
+              <div class="feature-name" data-new="1" id="insightsLabel">영상별 핵심 성과</div>
               <div class="feature-desc">영상 제목 아래에 구독자 대비 배수, 채널 평균 대비 배수, 참여율을 표시합니다.</div>
             </div>
             <label class="switch">
@@ -984,7 +998,7 @@
               </div>
               <div class="cd-meta-row">
                 <span class="cd-chip" id="cdCountryChip"></span>
-                <span id="cdTrackChannel"></span> <a id="cdYTLink" class="detail-link-btn" target="_blank" rel="noopener">유튜브에서 채널 보기 →</a>
+                <span data-new="2" id="cdTrackChannel"></span> <a id="cdYTLink" class="detail-link-btn" target="_blank" rel="noopener">유튜브에서 채널 보기 →</a>
               </div>
             </div>
           </div>
@@ -1128,7 +1142,10 @@
 
   <script src="video-insights.js?v=1"></script>
   <script src="tracking-math.js?v=1"></script>
-  <script src="tracking.js?v=3"></script>
-  <script src="script.js?v=46"></script>
+  <script src="tracking.js?v=4"></script>
+  <script src="discovery-core.js?v=1"></script>
+  <script src="discovery-store.js?v=1"></script>
+  <script src="discovery.js?v=1"></script>
+  <script src="script.js?v=47"></script>
 </body>
 </html>

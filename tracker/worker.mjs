@@ -1,4 +1,5 @@
 import { apiDay, collect, intervals, limits, nextDue, period, unpack, youtube } from './collector.mjs';
+import { countryUsage, countryState, changeCountries, dailyCountries, PlanError } from './discovery.mjs';
 
 const bind = (db,sql,...values) => db.prepare(sql).bind(...values);
 const allRows = async db => (await db.prepare('SELECT * FROM tracks ORDER BY added DESC').all()).results;
@@ -45,7 +46,7 @@ async function dashboard(env,now) {
     return row;
   });
   const scheduler = await env.DB.prepare('SELECT checked,succeeded FROM scheduler WHERE id=1').first();
-  return { rows, limits, calls:await usage(env.DB,now), at:now, scheduler };
+  return { rows, limits, calls:await usage(env.DB,now), at:now, scheduler, countries:await countryUsage(env.DB,now) };
 }
 
 async function update(request,env,now) {
@@ -92,7 +93,8 @@ export default {
     };
     const send=(data,status=200)=>Response.json(data,{status,headers});
     if (origin && origin!==env.APP_ORIGIN) return send({error:'허용되지 않은 사이트입니다.'},403);
-    if (new URL(request.url).pathname!=='/v1/tracks') return send({error:'Not found'},404);
+    const path=new URL(request.url).pathname;
+    if (!['/v1/tracks','/v1/countries'].includes(path)) return send({error:'Not found'},404);
     if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
     if (!env.TRACK_TOKEN || env.TRACK_TOKEN.length<32 || !env.YOUTUBE_KEY)
       return send({error:'서버 키 설정을 확인하세요.'},503);
@@ -102,10 +104,16 @@ export default {
     if (actual.length!==expected.length || !crypto.subtle.timingSafeEqual(actual,expected))
       return send({error:'전용 연결 키를 확인하세요.'},401);
     try {
+      if (path==='/v1/countries') {
+        if (request.method==='POST') await changeCountries(env,await request.json().catch(()=>null),Date.now());
+        else if (request.method!=='GET') return send({error:'Method not allowed'},405);
+        return send(await countryState(env.DB,Date.now()));
+      }
       if (request.method==='POST') await update(request,env,Date.now());
       else if (request.method!=='GET') return send({error:'Method not allowed'},405);
       return send(await dashboard(env,Date.now()));
     } catch (e) {
+      if (e instanceof PlanError) return send({error:e.message},400);
       if (e instanceof InputError) return send({error:e.message},e.status);
       return send({error:'추적 서버가 요청을 처리하지 못했습니다.'},500);
     }
@@ -115,6 +123,7 @@ export default {
     try {
       await tick(env,Date.now());
       succeeded=1;
+      await dailyCountries(env,Date.now());
     } finally {
       await bind(env.DB,'INSERT OR REPLACE INTO scheduler(id,checked,succeeded) VALUES(1,?,?)',
         Date.now(),succeeded).run();

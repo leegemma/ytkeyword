@@ -88,7 +88,12 @@ export function youtube(key, request = fetch) {
     const ids = [...new Set(items.map(i=>i.contentDetails?.videoId).filter(Boolean))];
     return (await videos(ids)).filter(v=>v.channelId === channel.id).sort((a,b)=>b.published-a.published);
   }
-  return { videos, channels, uploads, get calls() { return calls; } };
+  async function search(q,regionCode,now) {
+    const items=await list('search',{part:'snippet',type:'video',order:'relevance',q,regionCode,
+      publishedAfter:new Date(now-14*DAY).toISOString(),maxResults:50,fields:'items(id/videoId)'});
+    return [...new Set(items.map(x=>x.id?.videoId).filter(Boolean))].slice(0,50);
+  }
+  return { videos, channels, uploads, search, get calls() { return calls; } };
 }
 
 export function unpack(row, now) {
