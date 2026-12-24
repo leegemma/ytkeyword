@@ -167,7 +167,7 @@ if (currentRegion === null) currentRegion = 'KR'; // 기본
 if (!REGIONS.find(r => r.code === currentRegion)) currentRegion = 'KR';
 
 let searchMode = localStorage.getItem(LS_KEY_MODE) || 'video';
-if (!['video', 'channel', 'keyword', 'idea', 'saved'].includes(searchMode)) searchMode = 'video';
+if (!['video', 'channel', 'keyword', 'idea', 'saved', 'tracking'].includes(searchMode)) searchMode = 'video';
 let allChannels = [];
 let displayChannels = [];
 let currentChannelSort = { key: 'growthSpeed', dir: 'desc' };
@@ -249,7 +249,7 @@ try {
   }
 } catch {}
 const modeViews = new Map();
-const modeCounts = { video: 0, channel: 0, keyword: 0, idea: 0, saved: 0 };
+const modeCounts = { video: 0, channel: 0, keyword: 0, idea: 0, saved: 0, tracking: 0 };
 const modeLoading = { video: false, channel: false, idea: false };
 const searchFields = [keywordInput, maxResultsEl, sortOrderEl, videoDurationEl, periodEl];
 const defaultSearchValues = searchFields.map(el => el.value);
@@ -290,6 +290,7 @@ function freshFilters() {
 /* ───────── 초기화 ───────── */
 function init() {
   bindEvents();
+  Tracker.init();
   applyViewModeButtonState();
   applyFeatureFlags();
   applyRegionFlag();
@@ -312,14 +313,17 @@ function applySearchMode() {
   const isKeywordMode = searchMode === 'keyword';
   const isIdeaMode = searchMode === 'idea';
   const isSavedMode = searchMode === 'saved';
-  const isUtilMode = isKeywordMode || isIdeaMode || isSavedMode;
+  const tracking = searchMode === 'tracking';
+  $('trackingSection').hidden = !tracking;
+  if (tracking) Tracker.open();
+  const isUtilMode = isKeywordMode || isIdeaMode || isSavedMode || tracking;
   keywordInput.placeholder = searchMode === 'channel' ? '채널 관련 키워드 입력'
     : isKeywordMode ? '분석할 키워드 입력 (예: 다이어트 레시피)'
     : isIdeaMode ? '아이디어를 찾을 주제 입력 (예: 요리, 운동, 부업)'
     : '단어 또는 문장 입력';
-  document.querySelector('.toolbar-left').hidden = isSavedMode;
-  exportCsvBtn.hidden = isSavedMode;
-  historyBtn.hidden = isSavedMode || !getHistoryForMode().length;
+  document.querySelector('.toolbar-left').hidden = isSavedMode || tracking;
+  exportCsvBtn.hidden = isSavedMode || tracking;
+  historyBtn.hidden = isSavedMode || tracking || !getHistoryForMode().length;
   filterBtn.hidden = isUtilMode;
   kwFavBtn.hidden = !isKeywordMode;
   document.querySelector('.settings-bar').hidden = isUtilMode;
@@ -1097,6 +1101,8 @@ function populateVideoTab(r) {
   $('detailLikeRate').textContent = rateLabel(r.likeRate);
   $('detailCommentRate').textContent = rateLabel(r.commentRate);
   $('detailReview').innerHTML = reviewButton(r.videoId);
+  $('detailTracking').innerHTML = Tracker.button(r.videoId);
+  $('detailTrackChannel').innerHTML = Tracker.button(r.channelId,'channel');
   showComparisonDetail(r);
 
   // 6장 통계 카드
@@ -1110,6 +1116,7 @@ function populateVideoTab(r) {
   // 누적 조회수 추정 그래프
   $('growthChart').closest('.growth-section').hidden = r.viewCount == null;
   if (r.viewCount != null) initGrowthChart(r);
+  Tracker.detail(r);
 
   // 태그 + 설명
   const tagsHtml = (r.tags && r.tags.length)
@@ -2271,7 +2278,7 @@ function renderSavedList() {
             <div class="saved-channel-name">${flag ? flag + ' ' : ''}${escapeHtml(c.name)}</div>
             <div class="saved-channel-meta">구독자 ${fmtCompact(c.subscribers || 0)} · 영상 ${fmtCompact(c.videoCount || 0)}개</div>
           </div>
-          </a><button class="card-save-btn saved" data-saved-channel-remove="${escapeHtml(c.channelId)}" type="button" title="저장 해제">${STAR_ICON}</button>
+          </a>${Tracker.button(c.channelId,'channel')}<button class="card-save-btn saved" data-saved-channel-remove="${escapeHtml(c.channelId)}" type="button" title="저장 해제">${STAR_ICON}</button>
         </article>
       `;
     }).join('');
@@ -3112,6 +3119,7 @@ function renderChannelsTable() {
         </td>
         <td>
           <a class="channel-name" href="https://www.youtube.com/channel/${escapeHtml(c.channelId)}" target="_blank" rel="noopener" data-channel-detail="${escapeHtml(c.channelId)}" title="클릭하면 채널 상세 (Cmd+클릭은 YouTube)">${escapeHtml(c.name)}</a>
+          <div>${Tracker.button(c.channelId,'channel')}</div>
         </td>
         <td>${fmtDate(c.publishedAt)}</td>
         <td class="num-cell">${fmtCompact(c.subscribers)}</td>
@@ -3239,6 +3247,7 @@ async function openChannelDetail(channel) {
 function populateChannelInfoTab(c) {
   $('cdThumb').src = c.thumbnail || '';
   $('cdName').textContent = c.name;
+  $('cdTrackChannel').innerHTML = Tracker.button(c.channelId,'channel');
   $('cdYTLink').href = `https://www.youtube.com/channel/${c.channelId}`;
 
   // 국가
@@ -3835,6 +3844,7 @@ function miniCardHtml(it, isPortrait) {
       <button class="mini-save-btn ${isSaved ? 'saved' : ''}" data-mini-save="${escapeHtml(it.videoId)}" type="button" title="${isSaved ? '저장 해제' : '저장'}">${STAR_ICON}</button>
       <div class="card-info">
         <h3 class="card-title">${escapeHtml(it.title)}</h3>
+        ${Tracker.button(it.videoId)}
         <div class="card-meta">${fmtCompact(it.viewCount)} views · ${fmtDate(it.publishedAt)}${it.likeCount ? ` · 좋아요 ${fmtCompact(it.likeCount)}` : ''}</div>
         ${hasStats ? `<div class="mini-stats-row">
           ${perfStr ? `<span class="mini-stat-badge mult-${it.performanceTier || multTier(it.performance)}">성과 배수 ${perfStr}</span>` : ''}
@@ -4111,6 +4121,7 @@ function renderIdeaResults(outliers, keywords) {
       </div>
       <div class="idea-card-right">
         ${boardPickerHtml(v.videoId, 'board-picker-inline')}
+        ${Tracker.button(v.videoId)}
         <button class="idea-save-btn${isSaved ? ' saved' : ''}" data-save-id="${escapeHtml(v.videoId)}" title="${isSaved ? '저장 해제' : '저장'}">${STAR_ICON}</button>
         <div class="idea-score idea-score-${grade.toLowerCase()}">
           <span class="idea-score-num">${norm}</span>
@@ -4659,7 +4670,7 @@ function renderTable() {
         <button class="summary-btn ${hasCachedSummary(r.videoId) ? 'has-cache' : ''}" data-summary-id="${r.videoId}" data-feature="summary" type="button" title="Gemini로 영상 요약">
           <svg class="ui-icon" aria-hidden="true"><use href="#ui-sparkles"></use></svg>
         </button>
-        <div class="review-action">${reviewButton(r.videoId)}</div>
+        <div class="review-action">${reviewButton(r.videoId)} ${Tracker.button(r.videoId)}</div>
       </td>
       <td class="num-cell">${fmt(r.viewCount)}</td>
       <td class="num-cell">${fmtVPH(r.vph)}</td>
@@ -4733,7 +4744,7 @@ function cardHtml(r, isPortrait) {
         ${insightsHtml(r)}
         <div class="card-channel" title="${escapeHtml(r.channelTitle)}"><span>${escapeHtml(r.channelTitle)}</span><span>구독자 ${fmtCompact(r.subscriberCount)}</span></div>
         <div class="card-meta">조회수 ${fmtCompact(r.viewCount)} · ${fmtDate(r.publishedAt)}</div>
-        ${reviewButton(r.videoId)}
+        <div class="track-actions">${reviewButton(r.videoId)} ${Tracker.button(r.videoId)}</div>
         <button class="card-save-btn ${savedVideoIds.has(r.videoId) ? 'saved' : ''}" data-save-id="${r.videoId}" type="button" title="${savedVideoIds.has(r.videoId) ? '저장 해제' : '저장'}">
           ${STAR_ICON}
         </button>

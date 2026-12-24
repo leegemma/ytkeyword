@@ -3,3 +3,7 @@ node_modules/
 .env
 *.log
 .vscode/
+.wrangler/
+.dev.vars*
+tracker/wrangler.jsonc
+tracker/private/

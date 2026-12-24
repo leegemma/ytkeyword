@@ -3191,3 +3191,95 @@ body:not(.feat-insights) [data-feature="insights"] { display: none; }
   .review-btn { min-height: 36px; }
   .shorts-grid .review-btn { width: 100%; justify-content: center; padding-inline: 2px; }
 }
+
+/* 개인 자동 추적 */
+.track-btn, .watch-controls button, .watch-controls select {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  border:1px solid var(--gray-300);
+  background:var(--bg);
+  color:var(--gray-700);
+  border-radius:7px;
+  font:inherit;
+  font-weight:600;
+  font-size:12px;
+  line-height:1.3;
+  padding:6px 9px;
+  min-height:30px;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.track-btn { margin-top:7px; }
+.track-btn[aria-pressed=true], .track-btn:hover, .watch-controls button:hover {
+  color:var(--focus-ring);
+  background:var(--green-soft);
+  border-color:var(--green);
+}
+#detailTracking .track-btn, #detailTrackChannel .track-btn, #cdTrackChannel .track-btn { margin:0 4px 6px 0; }
+#trackConnect { z-index:250; }
+#trackToken { margin:8px 0; }
+#trackMessage,.watch-down { color:var(--red); }
+#trackingSection { max-width:1320px; margin:auto; padding:28px 24px; }
+.track-head, .watch-item header, .track-actions, .watch-controls, .watch-caption {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.track-head, .watch-caption { justify-content:space-between; }
+.track-head h2 { font-size:24px; margin:0 0 5px; letter-spacing:-.6px; }
+.track-note,.watch-meta,.watch-caption,#trackStatus:not(.watch-down) { color:var(--text-muted); font-size:13px; }
+.track-nav { display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid var(--gray-200); margin-top:20px; }
+.track-nav button { border:none; border-bottom:2px solid transparent; background:transparent; padding:10px 14px; color:var(--gray-700); font-size:14px; font-weight:600; cursor:pointer; }
+.track-nav button[aria-pressed=true] { border-color:var(--green); color:var(--focus-ring); }
+.track-nav .ui-icon { color:var(--icon-hot); }
+.watch-item, .watch-empty, #detailMeasured {
+  background:var(--bg);
+  border:1px solid var(--border-muted);
+  border-radius:14px;
+  margin:14px 0;
+  padding:18px 20px;
+  font-variant-numeric:tabular-nums;
+}
+.watch-empty { padding:64px 16px; text-align:center; color:var(--gray-700); }
+.watch-item header { gap:14px; }
+.watch-item header img { width:100px; aspect-ratio:16/9; display:block; border-radius:7px; background:var(--bg-alt); }
+.watch-info { flex:1; min-width:140px; overflow-wrap:anywhere; }
+.watch-title { font-size:16px; font-weight:700; color:var(--text-primary); text-decoration:none; }
+.watch-title:hover { text-decoration:underline; }
+.watch-meta { margin-top:4px; }
+.watch-controls { color:var(--text-muted); font-size:12px; }
+.watch-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:14px; padding:14px 0 0; border-top:1px solid var(--gray-200); }
+.watch-metrics dt { font-size:12px; color:var(--text-muted); }
+.watch-metrics dd { margin:2px 0; font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+.watch-up { color:var(--focus-ring); }
+.watch-item summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--gray-700); padding:10px 0 2px; }
+.watch-graph { display:block; width:100%; height:125px; }
+.watch-caption { font-size:12px; margin:6px 0; }
+.watch-uploads ul { padding:0; max-height:370px; overflow:auto; }
+.watch-uploads li { display:flex; align-items:center; gap:10px; border-top:1px solid var(--gray-200); padding:8px 0; flex-wrap:wrap; }
+.watch-uploads a { flex:1; min-width:180px; color:var(--text-primary); text-decoration:none; overflow-wrap:anywhere; }
+.watch-uploads span { color:var(--text-muted); font-size:12px; }
+#hotCriteria { margin-top:18px; display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+#hotCriteria label { flex:1 1 130px; font-size:12px; color:var(--gray-700); }
+#hotCriteria input { background:var(--bg); border:1px solid var(--gray-300); color:var(--text-primary); border-radius:8px; padding:8px; margin-top:4px; display:block; width:100%; font:inherit; font-size:14px; }
+#hotCriteria .primary-btn { height:39px; }
+@media(max-width:600px) {
+  .mode-tab[data-mode="saved"] { grid-column:auto; }
+  #trackingSection { padding:18px 12px; }
+  .track-nav { gap:3px; }
+  .track-nav button { padding:10px 6px; font-size:12px; }
+  .watch-item { padding:14px 12px; }
+  .watch-item header { gap:10px; }
+  .watch-item header img { width:74px; }
+  .watch-title { font-size:14px; }
+  .watch-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .watch-metrics dd { font-size:15px; }
+  .track-btn, .watch-controls select,.watch-controls button { min-height:36px; }
+  .shorts-grid .track-btn { flex:1; margin:0; }
+  .watch-controls { gap:5px; }
+  .watch-controls button { padding-inline:6px; }
+  .watch-meta,.track-note { font-size:12px; }
+}
